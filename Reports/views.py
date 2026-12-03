@@ -27,7 +27,7 @@ def _build_monthly_rows(queryset, date_field_name, year_int, month_int, departme
     monthly_total_students = 0
 
     for record in filtered_records:
-        record_date = getattr(record, date_field_name).date()
+        record_date = timezone.localtime(getattr(record, date_field_name)).date()
         department_name = record.user_department_name or 'Unknown'
         daily_totals[record_date] += 1
         daily_department_counts[record_date][department_name] += 1

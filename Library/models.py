@@ -199,12 +199,12 @@ class ELibrarySession(models.Model):
     @property
     def formatted_start_time(self):
         """Get formatted start time for display"""
-        return self.start_time.strftime('%Y-%m-%d %H:%M:%S')
+        return timezone.localtime(self.start_time).strftime('%Y-%m-%d %H:%M:%S')
     
     @property 
     def formatted_end_time(self):
         """Get formatted end time for display"""
-        return self.end_time.strftime('%Y-%m-%d %H:%M:%S') if self.end_time else 'Not Exited'
+        return timezone.localtime(self.end_time).strftime('%Y-%m-%d %H:%M:%S') if self.end_time else 'Not Exited'
     
     @property
     def user_name(self):

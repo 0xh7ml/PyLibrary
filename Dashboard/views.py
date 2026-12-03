@@ -5,6 +5,7 @@ from Auth.permissions import library_admin_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import JsonResponse
+import json
 from datetime import datetime, timedelta
 from Library.models import LibraryEntry, ELibrarySession, ElibrarySeat, Student
 from Library.utils.pc_utils import canonical_elibrary_seats, cleanup_duplicate_elibrary_seats
@@ -14,8 +15,8 @@ from User.views import enforce_midnight_session_policy
 # Create your views here.
 @library_admin_required
 def home(request):
-    # Get current datetime
-    now = timezone.now()
+    # Get current local datetime (Asia/Dhaka)
+    now = timezone.localtime()
     today = now.date()
 
     enforce_midnight_session_policy()
@@ -179,12 +180,19 @@ def student_list(request):
     """View to display student list with filtering and block/unblock options"""
     students = Student.objects.all().select_related('department')
     
-    # Handle POST request for block/unblock action
+    # Handle POST request for block/unblock action (supports both JSON and form POST)
     if request.method == 'POST':
-        action = request.POST.get('action')
-        student_id = request.POST.get('student_id')
-        block_reason = request.POST.get('block_reason', '')
-        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
+        payload = request.POST
+        if request.content_type == 'application/json':
+            try:
+                payload = json.loads(request.body or '{}')
+            except json.JSONDecodeError:
+                return JsonResponse({'status': 'error', 'message': 'Invalid JSON payload.'}, status=400)
+
+        action = payload.get('action')
+        student_id = payload.get('student_id')
+        block_reason = str(payload.get('block_reason', '') or '')
+        is_ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest' or request.content_type == 'application/json'
         
         try:
             if not student_id:

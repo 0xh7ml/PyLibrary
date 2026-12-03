@@ -4,7 +4,7 @@
 {% block title %}Student Management - {{ APP_NAME }}{% endblock %}
 
 {% block content %}
-<div class="content-wrapper">
+<div class="col-12">
     <!-- Content Header (Page header) -->
     <div class="content-header">
         <div class="container-fluid">
@@ -14,7 +14,7 @@
                 </div>
                 <div class="col-sm-6">
                     <ol class="breadcrumb float-sm-right">
-                        <li class="breadcrumb-item"><a href="{% url 'dashboard:home' %}">Dashboard</a></li>
+                        <li class="breadcrumb-item"><a href="{% url 'home' %}">Dashboard</a></li>
                         <li class="breadcrumb-item active">Students</li>
                     </ol>
                 </div>
@@ -399,6 +399,9 @@
     </div>
 </div>
 
+{% endblock content %}
+
+{% block customJs %}
 <script>
 // Setup CSRF token for axios
 const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || 
@@ -576,4 +579,4 @@ function showStudentDetails(id, name, studentId, email, dept, isBlocked, blockRe
     }
 }
 </script>
-{% endblock %}
+{% endblock customJs %}

@@ -230,7 +230,7 @@ def main_library_handler(request):
         try:
             with transaction.atomic():
                 # Get today's date
-                today = timezone.now().date()
+                today = timezone.localdate()
                 
                 # Check if user has an active library entry today (entered but not exited)
                 # First check with new generic FK
@@ -408,7 +408,7 @@ def service_monitor_handler(request):
         try:
             with transaction.atomic():
                 # Get today's date
-                today = timezone.now().date()
+                today = timezone.localdate()
                 
                 # First check if user has entered the main library today
                 content_type = ContentType.objects.get_for_model(user.__class__)

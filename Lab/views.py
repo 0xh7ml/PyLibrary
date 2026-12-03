@@ -498,7 +498,7 @@ def lab_dashboard(request):
     enforce_midnight_lab_session_policy()
     cleanup_duplicate_lab_seats()
 
-    now = timezone.now()
+    now = timezone.localtime()
     today = now.date()
 
     students_in_lab = LabSession.objects.filter(status='Active', end_time__isnull=True).count()
@@ -957,7 +957,7 @@ def lab_report(request):
         monthly_dept_totals = defaultdict(int)
 
         for s in filtered:
-            d = s.start_time.date()
+            d = timezone.localtime(s.start_time).date()
             dept = s.user_department_name or 'Unknown'
             daily_totals[d] += 1
             daily_dept_counts[d][dept] += 1

@@ -102,11 +102,11 @@ class LabSession(models.Model):
 
     @property
     def formatted_start_time(self):
-        return self.start_time.strftime('%Y-%m-%d %H:%M:%S')
+        return timezone.localtime(self.start_time).strftime('%Y-%m-%d %H:%M:%S')
 
     @property
     def formatted_end_time(self):
-        return self.end_time.strftime('%Y-%m-%d %H:%M:%S') if self.end_time else 'Active'
+        return timezone.localtime(self.end_time).strftime('%Y-%m-%d %H:%M:%S') if self.end_time else 'Active'
 
     @property
     def user_name(self):

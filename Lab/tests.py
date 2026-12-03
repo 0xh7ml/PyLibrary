@@ -1,10 +1,17 @@
+from datetime import date, datetime, timezone as dt_timezone
 import json
+from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
+from django.contrib.contenttypes.models import ContentType
 from django.test import Client, TestCase
 from django.urls import reverse
 
-from Lab.models import LabRow, LabSeat
+from Auth.models import AdminAccess
+from Lab.models import LabRow, LabSeat, LabSession, LabTicket
 from Library.models import Department, Faculty, Student
+
+User = get_user_model()
 
 
 class LabLibraryDataIntegrationTests(TestCase):
@@ -134,3 +141,75 @@ class LabLibraryDataIntegrationTests(TestCase):
         self.assertEqual(new_resp.status_code, 200)
         self.assertFalse(new_resp.json()['loaded_from_library'])
         self.assertTrue(Student.objects.filter(id_no='22303999', department=self.dept_cse).exists())
+
+
+class LabTicketListPaginationTests(TestCase):
+    def setUp(self):
+        self.client = Client(HTTP_HOST='localhost')
+        self.lab_admin = User.objects.create_user(username='lab_ticket_admin', password='Password123!')
+        AdminAccess.objects.create(user=self.lab_admin, is_lab_admin=True, is_library_admin=False)
+        self.client.post(reverse('lab:login'), {'username': 'lab_ticket_admin', 'password': 'Password123!'})
+
+        for idx in range(18):
+            LabTicket.objects.create(
+                title=f'Lab Issue {idx + 1}',
+                description=f'Details {idx + 1}',
+                issue_type='pc_issue',
+                status='open',
+            )
+
+    def test_lab_ticket_list_renders_pagination_with_status_filter(self):
+        resp = self.client.get(reverse('lab:ticket_list'), {'status': 'open'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, '?page=2&status=open')
+
+        page2 = self.client.get(reverse('lab:ticket_list'), {'status': 'open', 'page': 2})
+        self.assertEqual(page2.status_code, 200)
+        self.assertEqual(len(page2.context['tickets']), 3)
+
+
+class LabTimezoneBoundaryTests(TestCase):
+    def setUp(self):
+        self.client = Client(HTTP_HOST='localhost')
+        self.dept = Department.objects.create(name='CSE')
+        self.student = Student.objects.create(
+            name='Lab Night Student',
+            id_no='22303666',
+            email='labnight@iubat.edu',
+            department=self.dept,
+        )
+        self.row = LabRow.objects.create(row_number=1, name='Row 1')
+        self.seat = LabSeat.objects.create(row=self.row, col_index=1, pc_no='Lab-PC-99', status='Available')
+        self.lab_admin = User.objects.create_user(username='tz_lab_admin', password='Password123!')
+        AdminAccess.objects.create(user=self.lab_admin, is_lab_admin=True, is_library_admin=False)
+        self.client.post(reverse('lab:login'), {'username': 'tz_lab_admin', 'password': 'Password123!'})
+
+        # 2026-11-30 19:30 UTC == 2026-12-01 01:30 Asia/Dhaka
+        self.early_bd_utc = datetime(2026, 11, 30, 19, 30, tzinfo=dt_timezone.utc)
+
+    def test_lab_monthly_report_and_dashboard_use_local_date(self):
+        ct = ContentType.objects.get_for_model(Student)
+        session = LabSession.objects.create(
+            content_type=ct,
+            object_id=self.student.id,
+            student=self.student,
+            seat=self.seat,
+            status='Active',
+        )
+        LabSession.objects.filter(pk=session.pk).update(start_time=self.early_bd_utc)
+        session.refresh_from_db()
+        self.assertEqual(session.formatted_start_time, '2026-12-01 01:30:00')
+
+        with patch('django.utils.timezone.now', return_value=self.early_bd_utc):
+            dash_resp = self.client.get(reverse('lab:dashboard'))
+            self.assertEqual(dash_resp.status_code, 200)
+            self.assertEqual(dash_resp.context['todays_total_sessions'], 1)
+
+        report_resp = self.client.get(
+            reverse('lab:report'),
+            {'report_mode': 'monthly', 'report_year': '2026', 'report_month': '12'},
+        )
+        self.assertEqual(report_resp.status_code, 200)
+        dec_1_row = report_resp.context['monthly_rows'][0]
+        self.assertEqual(dec_1_row['report_date'], date(2026, 12, 1))
+        self.assertEqual(dec_1_row['total_students'], 1)

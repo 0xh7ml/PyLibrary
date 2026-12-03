@@ -19,17 +19,21 @@
                 <form method="POST" action="{% url 'ticket_add' %}">
                     {% csrf_token %}
                     <div class="mb-3">
+                        <label for="title" class="form-label">Title</label>
+                        <input type="text" class="form-control" id="title" name="title" placeholder="Brief summary of the issue" maxlength="200" required value="{{ form_values.title|default:'' }}">
+                    </div>
+                    <div class="mb-3">
                         <label for="issue_type" class="form-label">Issue Type</label>
-                        <select class="form-select" id="issue_type" name="issue_type" required>
+                        <select class="form-control" id="issue_type" name="issue_type" required>
                             <option value="">Select Issue Type</option>
-                            <option value="pc_issue">PC Issue</option>
-                            <option value="facility_issue">Facility Issue</option>
-                            <option value="other_issue">Other Issue</option>
+                            <option value="pc_issue" {% if form_values.issue_type == "pc_issue" %}selected{% endif %}>PC Issue</option>
+                            <option value="facility_issue" {% if form_values.issue_type == "facility_issue" %}selected{% endif %}>Facility Issue</option>
+                            <option value="other_issue" {% if form_values.issue_type == "other_issue" %}selected{% endif %}>Other Issue</option>
                         </select>
                     </div>
                     <div class="mb-3">
                         <label for="description" class="form-label">Description</label>
-                        <textarea class="form-control" id="description" name="description" rows="3" required></textarea>
+                        <textarea class="form-control" id="description" name="description" rows="3" required>{{ form_values.description|default:'' }}</textarea>
                     </div>
                     <button type="submit" class="btn btn-primary">Submit</button>
                 </form>

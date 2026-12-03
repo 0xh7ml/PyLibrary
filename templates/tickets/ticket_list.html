@@ -35,7 +35,7 @@
                     <tbody class="text-center">
                         {% for item in data %}
                         <tr>
-                            <td>{{ forloop.counter }}</td>
+                            <td>{{ data.start_index|add:forloop.counter0 }}</td>
                             <td><span class="badge badge-primary">#{{ item.id }}</span></td>
                             <td>{{ item.title|truncatechars:30 }}</td>
                             <td>{{ item.get_issue_type_display }}</td>
