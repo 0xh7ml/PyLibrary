@@ -14,7 +14,7 @@ from .utils import (
 
 @library_admin_required
 def ticket_list(request):
-    tickets = Ticket.objects.order_by('-created_at')
+    tickets = Ticket.objects.select_related('content_type', 'issued_by').prefetch_related('created_by').order_by('-created_at')
     paginator = Paginator(tickets, 15)
     page_obj = paginator.get_page(request.GET.get('page'))
     return render(request, 'tickets/ticket_list.html', {'data': page_obj})

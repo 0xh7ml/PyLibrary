@@ -73,10 +73,11 @@ def elibrary_report_view(request):
     
     # Start with all ELibrarySession objects
     queryset = ELibrarySession.objects.select_related(
-        'student__department', 
-        'seat', 
-        'library_entry'
-    ).all()
+        'content_type',
+        'student__department',
+        'seat',
+        'library_entry',
+    ).prefetch_related('user__department').all()
     
     has_filters = bool(daterange or student_id or year)
     today = timezone.localdate()
@@ -197,8 +198,9 @@ def library_report_view(request):
     
     # Start with all LibraryEntry objects
     queryset = LibraryEntry.objects.select_related(
-        'student__department'
-    ).all()
+        'content_type',
+        'student__department',
+    ).prefetch_related('user__department').all()
     
     has_filters = bool(daterange or student_id or year)
     today = timezone.localdate()

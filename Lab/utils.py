@@ -102,10 +102,11 @@ def enforce_midnight_lab_session_policy():
         seat_id__isnull=False,
     ).values_list('seat_id', flat=True)
 
-    stale_reserved_qs = LabSeat.objects.filter(status='Reserved')
+    stale_reserved_qs = LabSeat.objects.filter(is_space=False, status='Reserved')
     if active_seat_ids:
         stale_reserved_qs = stale_reserved_qs.exclude(id__in=active_seat_ids)
-    stale_reserved_qs.update(status='Available')
+    if stale_reserved_qs.exists():
+        stale_reserved_qs.update(status='Available')
 
 
 def get_user_by_id(user_id):

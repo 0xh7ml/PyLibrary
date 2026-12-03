@@ -4,7 +4,9 @@ from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
+from django.db import connection
 from django.test import Client, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from Auth.models import AdminAccess
@@ -305,3 +307,13 @@ class LabAdminValidationAndSearchTests(TestCase):
         )
         self.assertEqual(with_csrf.status_code, 200)
         self.assertTrue(LabRow.objects.filter(name='Safe Row').exists())
+
+    def test_lab_pc_layout_poll_performs_no_db_writes_when_clean(self):
+        with CaptureQueriesContext(connection) as ctx:
+            resp = self.client.get(reverse('lab:api_pc_layout'))
+        self.assertEqual(resp.status_code, 200)
+        write_queries = [
+            q['sql'] for q in ctx.captured_queries
+            if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))
+        ]
+        self.assertEqual(write_queries, [])

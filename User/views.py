@@ -110,7 +110,8 @@ def enforce_midnight_session_policy():
     stale_reserved_qs = ElibrarySeat.objects.filter(status='Reserved')
     if active_seat_ids:
         stale_reserved_qs = stale_reserved_qs.exclude(id__in=active_seat_ids)
-    stale_reserved_qs.update(status='Available')
+    if stale_reserved_qs.exists():
+        stale_reserved_qs.update(status='Available')
 
 
 def blocked_student_response(user):
@@ -673,7 +674,6 @@ def submit_ticket_handler(request):
 def pc_layout(request):
     """Render the PC layout for seat selection"""
     enforce_midnight_session_policy()
-    cleanup_duplicate_elibrary_seats()
     all_seats = canonical_elibrary_seats().order_by('layout_slot', 'pc_no')
     available_seats = all_seats.filter(status='Available')
     context = {

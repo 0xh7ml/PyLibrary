@@ -99,7 +99,6 @@ def lab_portal(request):
 def lab_pc_layout_html(request):
     """Render the Lab PC layout component grouped by physical rows for seat selection modal and live display"""
     enforce_midnight_lab_session_policy()
-    cleanup_duplicate_lab_seats()
 
     rows = LabRow.objects.prefetch_related('seats').order_by('row_number')
     rows_data = []
@@ -132,9 +131,8 @@ def lab_pc_layout_html(request):
 def lab_pc_layout_api(request):
     """API endpoint to get live state grouped by rows"""
     enforce_midnight_lab_session_policy()
-    cleanup_duplicate_lab_seats()
 
-    active_sessions = LabSession.objects.filter(status='Active', end_time__isnull=True)
+    active_sessions = LabSession.objects.select_related('content_type', 'student').prefetch_related('user').filter(status='Active', end_time__isnull=True)
     active_map = {sess.seat_id: sess for sess in active_sessions}
 
     rows = LabRow.objects.prefetch_related('seats').order_by('row_number')
@@ -950,7 +948,11 @@ def lab_report(request):
     report_year = request.GET.get('report_year', '')
     report_month = request.GET.get('report_month', '')
 
-    queryset = LabSession.objects.select_related('seat', 'student__department', 'content_type').order_by('-start_time')
+    queryset = LabSession.objects.select_related(
+        'seat',
+        'student__department',
+        'content_type',
+    ).prefetch_related('user__department').order_by('-start_time')
 
     department_names = list(Department.objects.order_by('name').values_list('name', flat=True))
     today = timezone.localdate()
@@ -1051,7 +1053,11 @@ def lab_report(request):
 def lab_ticket_list(request):
     """View and filter Lab tickets"""
     status_filter = request.GET.get('status', '')
-    tickets = LabTicket.objects.select_related('seat').order_by('-created_at')
+    tickets = LabTicket.objects.select_related(
+        'seat',
+        'student',
+        'content_type',
+    ).prefetch_related('created_by').order_by('-created_at')
 
     if status_filter:
         tickets = tickets.filter(status=status_filter)
