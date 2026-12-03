@@ -1,6 +1,6 @@
 from django.shortcuts import render
 from django.db.models import Q
-from django.contrib.auth.decorators import login_required
+from Auth.permissions import library_admin_required
 from django.contrib.contenttypes.models import ContentType
 from django.utils import timezone
 from datetime import datetime, timedelta, date
@@ -61,7 +61,7 @@ def _build_monthly_rows(queryset, date_field_name, year_int, month_int, departme
     return rows, filtered_records.count(), monthly_total_students, department_totals
 
 # Create your views here.
-@login_required
+@library_admin_required
 def elibrary_report_view(request):
     # Get filter parameters from request (POST or GET)
     daterange = _get_request_value(request, 'daterange')
@@ -185,7 +185,7 @@ def elibrary_report_view(request):
     }
     return render(request, 'reports/elibrary_report.html', context)
 
-@login_required
+@library_admin_required
 def library_report_view(request):
     # Get filter parameters from request (POST or GET)
     daterange = _get_request_value(request, 'daterange')

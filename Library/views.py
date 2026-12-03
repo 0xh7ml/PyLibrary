@@ -1,6 +1,6 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
+from Auth.permissions import library_admin_required
 from django.views.decorators.http import require_POST
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -9,7 +9,7 @@ from .models import Department, ElibrarySeat, Student
 from .forms import DepartmentForm, ElibrarySeatForm, StudentForm
 
 # Department CRUD Views
-@login_required
+@library_admin_required
 def department_list(request):
     """List all departments with search and pagination"""
     search = request.GET.get('search', '')
@@ -34,7 +34,7 @@ def department_list(request):
     }
     return render(request, 'library/department_list.html', context)
 
-@login_required
+@library_admin_required
 def department_create(request):
     """Create a new department"""
     if request.method == 'POST':
@@ -53,7 +53,7 @@ def department_create(request):
     }
     return render(request, 'library/department_form.html', context)
 
-@login_required
+@library_admin_required
 def department_update(request, pk):
     """Update an existing department"""
     department = get_object_or_404(Department, pk=pk)
@@ -76,7 +76,7 @@ def department_update(request, pk):
     return render(request, 'library/department_form.html', context)
 
 # ELibrarySeat CRUD Views
-@login_required
+@library_admin_required
 def elibrary_seat_list(request):
     """List all e-library seats with search and pagination"""
     search = request.GET.get('search', '')
@@ -110,7 +110,7 @@ def elibrary_seat_list(request):
     }
     return render(request, 'library/elibrary_seat_list.html', context)
 
-@login_required
+@library_admin_required
 def elibrary_seat_create(request):
     """Create a new e-library seat"""
     requested_slot = request.GET.get('slot', '').strip()
@@ -136,7 +136,7 @@ def elibrary_seat_create(request):
     }
     return render(request, 'library/elibrary_seat_form.html', context)
 
-@login_required
+@library_admin_required
 def elibrary_seat_update(request, pk):
     """Update an existing e-library seat"""
     seat = get_object_or_404(ElibrarySeat, pk=pk)
@@ -159,7 +159,7 @@ def elibrary_seat_update(request, pk):
     return render(request, 'library/elibrary_seat_form.html', context)
 
 
-@login_required
+@library_admin_required
 def student_list(request):
     """List all students with search and filters."""
     search = request.GET.get('search', '')
@@ -208,7 +208,7 @@ def student_list(request):
     return render(request, 'library/student_list.html', context)
 
 
-@login_required
+@library_admin_required
 def student_create(request):
     """Create a new student."""
     if request.method == 'POST':
@@ -228,7 +228,7 @@ def student_create(request):
     return render(request, 'library/student_form.html', context)
 
 
-@login_required
+@library_admin_required
 def student_update(request, pk):
     """Update an existing student."""
     student = get_object_or_404(Student, pk=pk)
@@ -251,7 +251,7 @@ def student_update(request, pk):
     return render(request, 'library/student_form.html', context)
 
 
-@login_required
+@library_admin_required
 def student_delete(request, pk):
     """Delete a student with confirmation."""
     student = get_object_or_404(Student, pk=pk)
@@ -268,7 +268,7 @@ def student_delete(request, pk):
     return render(request, 'library/student_confirm_delete.html', context)
 
 
-@login_required
+@library_admin_required
 @require_POST
 def student_toggle_block(request, pk):
     """Block or unblock student quickly from student list."""
@@ -290,7 +290,7 @@ def student_toggle_block(request, pk):
     return redirect('library:student_list')
 
 
-@login_required
+@library_admin_required
 @require_POST
 def student_unblock_all(request):
     """Unblock all blocked students in one action."""

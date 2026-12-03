@@ -877,8 +877,10 @@
                             </h5>
                             <div class="text-muted small mt-1">
                                 <span class="badge bg-primary text-white me-1" id="modalStudentName">Student</span>
+                                <span class="badge bg-light text-dark border me-1" id="modalUserType">Student</span>
                                 <span class="text-secondary font-monospace me-2" id="modalStudentId">ID: </span>
-                                <span class="text-secondary" id="modalStudentDept">Dept: </span>
+                                <span class="text-secondary me-2" id="modalStudentDept">Dept: </span>
+                                <span class="text-secondary d-none" id="modalStudentEmail"></span>
                             </div>
                         </div>
                     </div>
@@ -934,9 +936,11 @@
                 </div>
                 <form id="studentRegistrationForm" onsubmit="handleRegistrationSubmit(event)">
                     <div class="modal-body">
+                        <div id="regLibraryMatchAlert" class="alert alert-info py-2 px-3 small d-none mb-3"></div>
                         <div class="mb-3">
-                            <label class="form-label font-weight-bold small text-muted">STUDENT ID (8 Digits) *</label>
-                            <input type="text" id="regStudentId" class="form-control" placeholder="e.g. 22303142" required maxlength="8">
+                            <label class="form-label font-weight-bold small text-muted">STUDENT / FACULTY ID *</label>
+                            <input type="text" id="regStudentId" class="form-control" placeholder="e.g. 22303142" required maxlength="50">
+                            <div class="form-text small text-muted">If your ID already exists in Library records, your details will load automatically.</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label font-weight-bold small text-muted">FULL NAME *</label>
@@ -1163,8 +1167,23 @@
             modalChosenSeatName = null;
 
             document.getElementById('modalStudentName').textContent = studentData.user_name || 'Student';
+            const typeBadge = document.getElementById('modalUserType');
+            if (typeBadge) {
+                const typeLabel = studentData.user_type === 'faculty' ? 'Faculty' : 'Student';
+                typeBadge.textContent = typeLabel;
+            }
             document.getElementById('modalStudentId').textContent = 'ID: ' + (studentData.user_id_no || studentData.student_id);
             document.getElementById('modalStudentDept').textContent = 'Dept: ' + (studentData.department || 'N/A');
+            const emailEl = document.getElementById('modalStudentEmail');
+            if (emailEl) {
+                if (studentData.email) {
+                    emailEl.textContent = 'Email: ' + studentData.email;
+                    emailEl.classList.remove('d-none');
+                } else {
+                    emailEl.textContent = '';
+                    emailEl.classList.add('d-none');
+                }
+            }
 
             const notice = document.getElementById('modalSelectedSeatNotice');
             if (notice) notice.innerHTML = '<span class="text-muted">No station selected yet</span>';
@@ -1316,8 +1335,10 @@
                         openSeatSelectionModal({
                             student_id: studentId,
                             user_name: data.user_name,
+                            user_type: data.user_type,
                             user_id_no: data.user_id_no,
-                            department: data.department
+                            department: data.department,
+                            email: data.email || ''
                         });
                     } else if (data.action === 'checkin') {
                         // User checked in
@@ -1482,6 +1503,115 @@
 
         setInterval(refreshPcLayout, 10000);
 
+        let regLookupTimer = null;
+        let regMatchedLibraryUser = false;
+
+        function populateDepartmentOptions(departments, selectedId = null) {
+            const deptSelect = document.getElementById('regDepartment');
+            if (!deptSelect || !Array.isArray(departments)) return;
+
+            const currentVal = selectedId !== null && selectedId !== undefined ? String(selectedId) : deptSelect.value;
+            deptSelect.innerHTML = '<option value="" disabled>-- Select Department --</option>';
+            let hasMatchedVal = false;
+
+            departments.forEach(dept => {
+                const opt = document.createElement('option');
+                opt.value = String(dept.id);
+                opt.textContent = dept.name;
+                if (currentVal && String(dept.id) === currentVal) {
+                    opt.selected = true;
+                    hasMatchedVal = true;
+                }
+                deptSelect.appendChild(opt);
+            });
+
+            if (!hasMatchedVal) {
+                deptSelect.selectedIndex = 0;
+            }
+        }
+
+        function setRegistrationMatchBanner(data) {
+            const alertEl = document.getElementById('regLibraryMatchAlert');
+            const saveBtn = document.getElementById('saveRegistrationBtn');
+            const nameInput = document.getElementById('regName');
+            const emailInput = document.getElementById('regEmail');
+            const deptSelect = document.getElementById('regDepartment');
+            if (!alertEl || !saveBtn) return;
+
+            if (data && data.found) {
+                regMatchedLibraryUser = true;
+                nameInput.value = data.name || '';
+                emailInput.value = data.email || '';
+                populateDepartmentOptions(data.departments, data.department_id);
+
+                const roleLabel = data.user_type === 'faculty' ? 'Faculty' : 'Student';
+                const deptLabel = data.department_name || 'N/A';
+
+                alertEl.classList.remove('d-none', 'alert-info', 'alert-warning', 'alert-success');
+                if (data.is_blocked) {
+                    alertEl.classList.add('alert-warning');
+                    alertEl.textContent = `Found in Library (${roleLabel}): ${data.name} (${deptLabel}). Note: this account is currently blocked (${data.block_reason || 'contact admin'}).`;
+                } else {
+                    alertEl.classList.add('alert-success');
+                    alertEl.textContent = `Loaded from Library (${roleLabel}): ${data.name} — ${deptLabel}.`;
+                }
+
+                if (data.email) {
+                    emailInput.required = false;
+                    saveBtn.textContent = 'Continue with Library Profile';
+                } else {
+                    emailInput.required = true;
+                    saveBtn.textContent = 'Save Email & Continue';
+                }
+            } else {
+                regMatchedLibraryUser = false;
+                alertEl.classList.add('d-none');
+                alertEl.textContent = '';
+                emailInput.required = true;
+                saveBtn.textContent = 'Save & Register';
+                if (data && data.departments) {
+                    populateDepartmentOptions(data.departments);
+                }
+            }
+        }
+
+        async function lookupLibraryRecordForRegistration(idVal) {
+            try {
+                const query = idVal ? `?id=${encodeURIComponent(idVal)}` : '';
+                const res = await fetch(`/lab/api/lookup/${query}`);
+                const data = await res.json();
+                if (res.ok && data.status === 'success') {
+                    setRegistrationMatchBanner(data);
+                }
+            } catch (err) {
+                console.error('Library lookup failed:', err);
+            }
+        }
+
+        const regIdInput = document.getElementById('regStudentId');
+        if (regIdInput) {
+            regIdInput.addEventListener('input', () => {
+                clearTimeout(regLookupTimer);
+                const val = regIdInput.value.trim();
+                regLookupTimer = setTimeout(() => lookupLibraryRecordForRegistration(val), 250);
+            });
+            regIdInput.addEventListener('blur', () => {
+                clearTimeout(regLookupTimer);
+                lookupLibraryRecordForRegistration(regIdInput.value.trim());
+            });
+        }
+
+        const regModalEl = document.getElementById('registrationModal');
+        if (regModalEl) {
+            regModalEl.addEventListener('shown.bs.modal', () => {
+                const val = regIdInput ? regIdInput.value.trim() : '';
+                lookupLibraryRecordForRegistration(val);
+            });
+            regModalEl.addEventListener('hidden.bs.modal', () => {
+                setRegistrationMatchBanner(null);
+            });
+        }
+
         // Registration Submission
         async function handleRegistrationSubmit(e) {
             e.preventDefault();
@@ -1507,13 +1637,17 @@
                 });
                 const data = await res.json();
                 if (res.ok) {
-                    bootstrap.Modal.getInstance(document.getElementById('registrationModal')).hide();
+                    const regModal = bootstrap.Modal.getInstance(document.getElementById('registrationModal'));
+                    if (regModal) regModal.hide();
+                    document.getElementById('studentRegistrationForm').reset();
+                    const resolvedName = data.student_name || name;
+                    const resolvedId = data.student_id || studentId;
+                    document.getElementById('studentIdInput').value = resolvedId;
                     Swal.fire({
                         icon: 'success',
-                        title: 'Registration Complete',
-                        text: `${name} (${studentId}) registered successfully. You may check in now!`,
+                        title: data.loaded_from_library ? 'Library Profile Ready' : 'Registration Complete',
+                        text: data.message || `${resolvedName} (${resolvedId}) registered successfully. You may check in now!`,
                     });
-                    document.getElementById('studentIdInput').value = studentId;
                 } else {
                     Swal.fire({
                         icon: 'error',
@@ -1525,7 +1659,7 @@
                 console.error(err);
             } finally {
                 btn.disabled = false;
-                btn.innerHTML = 'Save & Register';
+                btn.innerHTML = regMatchedLibraryUser ? 'Continue with Library Profile' : 'Save & Register';
             }
         }
 

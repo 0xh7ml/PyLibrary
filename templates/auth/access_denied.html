@@ -1,0 +1,47 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ APP_NAME|default:"PyLibrary" }} - Access Denied</title>
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}" />
+    <style>
+      body {
+        background-color: #f4f6f9;
+      }
+      .access-card {
+        max-width: 520px;
+        margin: 90px auto;
+        padding: 32px;
+        background: #ffffff;
+        border-radius: 8px;
+        box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="access-card text-center">
+      <h2 class="text-danger mb-3">403 — Access Denied</h2>
+      <p class="text-muted mb-4">
+        Signed in as <strong>{{ request.user.username }}</strong>, but your account does not have
+        <strong>{{ required_portal }}</strong> access.
+      </p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        {% if can_access_library_admin %}
+          <a href="{% url 'home' %}" class="btn btn-primary">Go to Library Admin</a>
+        {% endif %}
+        {% if can_access_lab_admin %}
+          <a href="{% url 'lab:dashboard' %}" class="btn btn-info text-white">Go to Lab Admin</a>
+        {% endif %}
+        {% if request.user.is_staff %}
+          <a href="/sa/" class="btn btn-secondary">Go to Super Admin (/sa/)</a>
+        {% endif %}
+        <form method="post" action="{% url 'logout' %}" class="d-inline">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-outline-danger">Sign out</button>
+        </form>
+      </div>
+    </div>
+  </body>
+</html>

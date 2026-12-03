@@ -110,11 +110,21 @@ def enforce_midnight_lab_session_policy():
 
 def get_user_by_id(user_id):
     """Find student or faculty by ID number"""
-    student = Student.objects.filter(id_no=user_id).first()
+    user_id = str(user_id or '').strip()
+    if not user_id:
+        return None, None
+
+    student = (
+        Student.objects.select_related('department').filter(id_no=user_id).first()
+        or Student.objects.select_related('department').filter(id_no__iexact=user_id).first()
+    )
     if student:
         return student, 'student'
 
-    faculty = Faculty.objects.filter(id_no=user_id).first()
+    faculty = (
+        Faculty.objects.select_related('department').filter(id_no=user_id).first()
+        or Faculty.objects.select_related('department').filter(id_no__iexact=user_id).first()
+    )
     if faculty:
         return faculty, 'faculty'
 

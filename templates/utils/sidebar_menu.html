@@ -41,6 +41,7 @@
         </a>
     </li>
 
+    {% if can_access_library_admin %}
     <!-- Quick Switcher to Library Admin -->
     <li class="nav-header text-uppercase text-muted mt-3" style="font-size: 0.72rem; letter-spacing: 0.5px;">
         SYSTEM SWITCHER
@@ -51,6 +52,7 @@
             <p>Switch to Library Admin</p>
         </a>
     </li>
+    {% endif %}
 
 {% else %}
     <!-- ============================================== -->
@@ -138,6 +140,7 @@
         </ul>
     </li>
 
+    {% if can_access_lab_admin %}
     <!-- Quick Switcher to Lab Admin -->
     <li class="nav-header text-uppercase text-muted mt-2" style="font-size: 0.72rem; letter-spacing: 0.5px;">
         SYSTEM SWITCHER
@@ -148,4 +151,5 @@
             <p>Switch to Lab Admin</p>
         </a>
     </li>
+    {% endif %}
 {% endif %}

@@ -8,6 +8,7 @@ urlpatterns = [
     path('', views.lab_portal, name='portal'),
     path('pc-layout/', views.lab_pc_layout_html, name='pc_layout'),
     path('api/pc-layout/', views.lab_pc_layout_api, name='api_pc_layout'),
+    path('api/lookup/', views.api_lab_lookup, name='api_lookup'),
     path('api/session/', views.api_lab_session, name='api_session'),
     path('api/register/', views.api_lab_registration, name='api_register'),
     path('api/ticket/', views.api_lab_ticket, name='api_ticket'),

@@ -8,7 +8,7 @@ from collections import defaultdict
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.contrib.auth.decorators import login_required
+from Auth.permissions import lab_admin_required
 from django.contrib import messages
 from django.utils import timezone
 from django.db import transaction
@@ -278,6 +278,7 @@ def api_lab_session(request):
                     'user_name': user.name,
                     'user_type': user_type,
                     'user_id': user.id_no,
+                    'email': user.email or '',
                     'seat_number': seat.pc_no,
                     'department': user.department.name if user.department else 'N/A',
                 })
@@ -298,6 +299,7 @@ def api_lab_session(request):
                 'user_type': user_type,
                 'user_id': user.id,
                 'user_id_no': user.id_no,
+                'email': user.email or '',
                 'department': user.department.name if user.department else 'N/A',
                 'requires_seat_selection': True,
             })
@@ -307,9 +309,48 @@ def api_lab_session(request):
         return JsonResponse({'status': 'error', 'message': f'Server error: {str(e)}'}, status=500)
 
 
+def api_lab_lookup(request):
+    """Look up Student/Faculty and Departments from shared Library records."""
+    if request.method != 'GET':
+        return JsonResponse({'status': 'error', 'message': 'Method not allowed'}, status=405)
+
+    lookup_id = str(request.GET.get('id', '')).strip()
+    departments = list(Department.objects.order_by('name').values('id', 'name'))
+
+    if not lookup_id:
+        return JsonResponse({
+            'status': 'success',
+            'found': False,
+            'departments': departments,
+        })
+
+    user, user_type = get_user_by_id(lookup_id)
+    if not user:
+        return JsonResponse({
+            'status': 'success',
+            'found': False,
+            'departments': departments,
+        })
+
+    return JsonResponse({
+        'status': 'success',
+        'found': True,
+        'source': 'library',
+        'user_type': user_type,
+        'id_no': user.id_no,
+        'name': user.name,
+        'email': user.email or '',
+        'department_id': user.department_id,
+        'department_name': user.department.name if user.department else '',
+        'is_blocked': bool(getattr(user, 'is_blocked', False)),
+        'block_reason': getattr(user, 'block_reason', '') or '',
+        'departments': departments,
+    })
+
+
 @csrf_exempt
 def api_lab_registration(request):
-    """Register student directly from the Lab portal modal"""
+    """Register student or load/complete existing Library profile from the Lab portal modal"""
     if request.method != 'POST':
         return JsonResponse({'status': 'error', 'message': 'Method not allowed'}, status=405)
 
@@ -322,6 +363,39 @@ def api_lab_registration(request):
     name = str(data.get('name', '')).strip()
     email = str(data.get('email', '')).strip().lower()
     department_id = data.get('department_id')
+
+    if not student_id:
+        return JsonResponse({'status': 'error', 'message': 'Student or Faculty ID is required.'}, status=400)
+
+    existing_user, existing_type = get_user_by_id(student_id)
+    if existing_user:
+        if existing_type == 'student' and not existing_user.email and email:
+            try:
+                validate_email(email)
+            except ValidationError:
+                return JsonResponse({'status': 'error', 'message': 'Invalid email address.'}, status=400)
+
+            email_taken = (
+                Student.objects.filter(email=email).exclude(pk=existing_user.pk).exists()
+                or Faculty.objects.filter(email=email).exists()
+            )
+            if email_taken:
+                return JsonResponse({'status': 'error', 'message': 'An account with this email already exists.'}, status=400)
+
+            existing_user.email = email
+            existing_user.save(update_fields=['email'])
+
+        return JsonResponse({
+            'status': 'success',
+            'loaded_from_library': True,
+            'user_type': existing_type,
+            'message': f'{existing_user.name} found in Library records. You can check in now.',
+            'student_id': existing_user.id_no,
+            'student_name': existing_user.name,
+            'email': existing_user.email or '',
+            'department_id': existing_user.department_id,
+            'department_name': existing_user.department.name if existing_user.department else 'N/A',
+        })
 
     if not re.fullmatch(r'\d{8}', student_id):
         return JsonResponse({'status': 'error', 'message': 'Please provide an 8-digit student ID.'}, status=400)
@@ -340,9 +414,6 @@ def api_lab_registration(request):
     if not department_id:
         return JsonResponse({'status': 'error', 'message': 'Please select a department.'}, status=400)
 
-    if Student.objects.filter(id_no=student_id).exists() or Faculty.objects.filter(id_no=student_id).exists():
-        return JsonResponse({'status': 'error', 'message': 'An account with this ID already exists.'}, status=400)
-
     if Student.objects.filter(email=email).exists() or Faculty.objects.filter(email=email).exists():
         return JsonResponse({'status': 'error', 'message': 'An account with this email already exists.'}, status=400)
 
@@ -359,9 +430,13 @@ def api_lab_registration(request):
 
     return JsonResponse({
         'status': 'success',
+        'loaded_from_library': False,
         'message': f'Student {student.name} registered successfully!',
         'student_id': student.id_no,
         'student_name': student.name,
+        'email': student.email or '',
+        'department_id': student.department_id,
+        'department_name': student.department.name,
     })
 
 
@@ -417,7 +492,7 @@ def api_lab_ticket(request):
 # LAB ADMIN DASHBOARD (http://127.0.0.1:8000/lab/admin/)
 # ==============================================================================
 
-@login_required
+@lab_admin_required
 def lab_dashboard(request):
     """Dedicated Admin Dashboard for Computer Lab with row-by-row layout map"""
     enforce_midnight_lab_session_policy()
@@ -529,7 +604,7 @@ def lab_dashboard(request):
 # VISUAL LAB WORKSTATION FLOOR DESIGNER (ROW & PC & SPACE BUILDER)
 # ==============================================================================
 
-@login_required
+@lab_admin_required
 def lab_seat_list(request):
     """
     Visual Computer Lab Workstation Floor Designer.
@@ -591,7 +666,7 @@ def lab_seat_list(request):
     return render(request, 'lab/seats/seat_list.html', context)
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_row_create(request):
     """Create a new Lab Row (Bench)"""
@@ -613,7 +688,7 @@ def lab_row_create(request):
     })
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_row_delete(request, row_id):
     """Delete a Lab Row and its associated workstations"""
@@ -634,7 +709,7 @@ def lab_row_delete(request, row_id):
     return JsonResponse({'status': 'success', 'message': f'{name} deleted successfully.'})
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_row_rename(request, row_id):
     """Rename a Lab Row"""
@@ -651,7 +726,7 @@ def lab_row_rename(request, row_id):
     return JsonResponse({'status': 'success', 'message': f'Row renamed to {new_name}.'})
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_row_add_pc(request, row_id):
     """Add a Workstation (PC) to the specified row (Max 100 items per row)"""
@@ -692,7 +767,7 @@ def lab_row_add_pc(request, row_id):
     })
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_row_add_space(request, row_id):
     """Add one or more Empty Spaces (Aisle / Walkway) to the specified row"""
@@ -734,7 +809,7 @@ def lab_row_add_space(request, row_id):
     })
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_seat_toggle_status(request, seat_id):
     """Toggle PC status between Available and Maintenance"""
@@ -758,7 +833,7 @@ def lab_seat_toggle_status(request, seat_id):
     })
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_seat_edit(request, seat_id):
     """Update PC details (name, status, notes)"""
@@ -787,7 +862,7 @@ def lab_seat_edit(request, seat_id):
     })
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_seat_move(request, seat_id):
     """Move a PC or Empty Space left or right within its row"""
@@ -822,7 +897,7 @@ def lab_seat_move(request, seat_id):
     return JsonResponse({'status': 'success', 'message': 'Workstation moved.'})
 
 
-@login_required
+@lab_admin_required
 @csrf_exempt
 def lab_seat_delete(request, seat_id):
     """Delete a PC or empty space and reorder remaining row items"""
@@ -855,7 +930,7 @@ def lab_seat_delete(request, seat_id):
 # LAB SESSIONS REPORT & ANALYTICS
 # ==============================================================================
 
-@login_required
+@lab_admin_required
 def lab_report(request):
     """Detailed Computer Lab usage report with daily filters and monthly matrix"""
     daterange = request.GET.get('daterange', '')
@@ -951,7 +1026,7 @@ def lab_report(request):
 # LAB TICKETS MANAGEMENT
 # ==============================================================================
 
-@login_required
+@lab_admin_required
 def lab_ticket_list(request):
     """View and filter Lab tickets"""
     status_filter = request.GET.get('status', '')
@@ -973,7 +1048,7 @@ def lab_ticket_list(request):
     })
 
 
-@login_required
+@lab_admin_required
 def lab_ticket_edit(request, ticket_id):
     """Edit ticket status or assign resolution notes"""
     ticket = get_object_or_404(LabTicket, id=ticket_id)

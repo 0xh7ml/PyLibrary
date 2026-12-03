@@ -1,7 +1,7 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Count, Q
 from django.utils import timezone
-from django.contrib.auth.decorators import login_required
+from Auth.permissions import library_admin_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import JsonResponse
@@ -12,7 +12,7 @@ from Tickets.models import Ticket
 from User.views import enforce_midnight_session_policy
 
 # Create your views here.
-@login_required
+@library_admin_required
 def home(request):
     # Get current datetime
     now = timezone.now()
@@ -174,7 +174,7 @@ def home(request):
     return render(request, 'dashboard/home.html', context)
 
 
-@login_required
+@library_admin_required
 def student_list(request):
     """View to display student list with filtering and block/unblock options"""
     students = Student.objects.all().select_related('department')

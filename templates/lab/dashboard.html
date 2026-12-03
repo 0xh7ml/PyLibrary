@@ -11,9 +11,11 @@
         <a href="{% url 'lab:portal' %}" target="_blank" class="btn btn-outline-primary btn-sm">
             <i class="fas fa-external-link-alt me-1"></i> Open Lab Terminal
         </a>
+        {% if can_access_library_admin %}
         <a href="{% url 'home' %}" class="btn btn-secondary btn-sm">
             <i class="fas fa-book-reader me-1"></i> Switch to Library Dashboard
         </a>
+        {% endif %}
     </div>
 </div>
 {% endblock content_header %}
