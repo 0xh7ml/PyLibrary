@@ -57,7 +57,7 @@
                     <div class="row mb-3">
                         <div class="col-md-6">
                             <label for="issue_type" class="form-label fw-bold">Issue Type</label>
-                            <select class="form-select" id="issue_type" name="issue_type" required>
+                            <select class="form-control" id="issue_type" name="issue_type" required>
                                 <option value="">Select Issue Type</option>
                                 <option value="pc_issue" {% if ticket.issue_type == "pc_issue" %}selected{% endif %}>PC Issue</option>
                                 <option value="facility_issue" {% if ticket.issue_type == "facility_issue" %}selected{% endif %}>Facility Issue</option>
@@ -66,7 +66,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="status" class="form-label fw-bold">Status</label>
-                            <select class="form-select" id="status" name="status" required>
+                            <select class="form-control" id="status" name="status" required>
                                 <option value="">Select Status</option>
                                 <option value="open" {% if ticket.status == "open" %}selected{% endif %}>Open</option>
                                 <option value="in_progress" {% if ticket.status == "in_progress" %}selected{% endif %}>In Progress</option>

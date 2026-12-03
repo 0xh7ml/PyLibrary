@@ -29,7 +29,7 @@
                         <label class="form-label small text-muted mb-1">DATE RANGE (YYYY-MM-DD - YYYY-MM-DD)</label>
                         <div class="input-group">
                             <span class="input-group-text bg-white"><i class="far fa-calendar-alt text-primary"></i></span>
-                            <input type="text" name="daterange" class="form-control" placeholder="e.g. 2026-10-01 - 2026-10-10" value="{{ daterange }}">
+                            <input type="text" id="labDaterange" name="daterange" class="form-control" placeholder="YYYY-MM-DD - YYYY-MM-DD" value="{{ daterange }}" autocomplete="off">
                         </div>
                     </div>
                     <div class="col-md-3">
@@ -213,3 +213,37 @@
     }
 </script>
 {% endblock content %}
+
+{% block customJs %}
+<script>
+    $(function() {
+        var $picker = $('#labDaterange');
+        if ($picker.length && typeof $picker.daterangepicker === 'function') {
+            $picker.daterangepicker({
+                autoUpdateInput: false,
+                alwaysShowCalendars: true,
+                ranges: {
+                    'Today': [moment(), moment()],
+                    'Yesterday': [moment().subtract(1, 'days'), moment().subtract(1, 'days')],
+                    'Last 7 Days': [moment().subtract(6, 'days'), moment()],
+                    'Last 30 Days': [moment().subtract(29, 'days'), moment()],
+                    'This Month': [moment().startOf('month'), moment().endOf('month')],
+                    'Last Month': [moment().subtract(1, 'month').startOf('month'), moment().subtract(1, 'month').endOf('month')]
+                },
+                locale: {
+                    format: 'YYYY-MM-DD',
+                    separator: ' - ',
+                    applyLabel: 'Apply',
+                    cancelLabel: 'Clear'
+                }
+            });
+            $picker.on('apply.daterangepicker', function(ev, picker) {
+                $(this).val(picker.startDate.format('YYYY-MM-DD') + ' - ' + picker.endDate.format('YYYY-MM-DD'));
+            });
+            $picker.on('cancel.daterangepicker', function() {
+                $(this).val('');
+            });
+        }
+    });
+</script>
+{% endblock customJs %}

@@ -8,6 +8,7 @@ from django.db import connection
 from django.test import Client, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from Auth.models import AdminAccess
 from Lab.models import LabRow, LabSeat, LabSession, LabTicket
@@ -252,6 +253,13 @@ class LabAdminValidationAndSearchTests(TestCase):
         resp_by_name = self.client.get(reverse('lab:report'), {'student_id': 'Zaman'})
         self.assertEqual(resp_by_name.status_code, 200)
         self.assertEqual(resp_by_name.context['total_count'], 1)
+
+        today_str_ymd = timezone.localdate().strftime('%Y-%m-%d')
+        today_str_mdy = timezone.localdate().strftime('%m/%d/%Y')
+        for dr in (f'{today_str_ymd} - {today_str_ymd}', f'{today_str_mdy} - {today_str_mdy}'):
+            dr_resp = self.client.get(reverse('lab:report'), {'daterange': dr})
+            self.assertEqual(dr_resp.status_code, 200)
+            self.assertEqual(dr_resp.context['total_count'], 1)
 
     def test_lab_pc_add_and_edit_validate_uniqueness_and_status(self):
         dup_add = self.client.post(

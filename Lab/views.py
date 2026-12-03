@@ -1005,9 +1005,16 @@ def lab_report(request):
     if daterange:
         try:
             start_str, end_str = daterange.split(' - ')
-            start_date = timezone.datetime.strptime(start_str.strip(), '%Y-%m-%d').date()
-            end_date = timezone.datetime.strptime(end_str.strip(), '%Y-%m-%d').date()
-            queryset = queryset.filter(start_time__date__gte=start_date, start_time__date__lte=end_date)
+            start_date = end_date = None
+            for fmt in ('%Y-%m-%d', '%m/%d/%Y'):
+                try:
+                    start_date = timezone.datetime.strptime(start_str.strip(), fmt).date()
+                    end_date = timezone.datetime.strptime(end_str.strip(), fmt).date()
+                    break
+                except ValueError:
+                    continue
+            if start_date and end_date:
+                queryset = queryset.filter(start_time__date__gte=start_date, start_time__date__lte=end_date)
         except Exception:
             pass
 

@@ -53,11 +53,20 @@
                              class="img-circle elevation-2" alt="User Image">
                         <p>
                             {{ request.user.get_full_name|default:request.user.username }}
+                            <small>
+                                {% if request.user.is_superuser %}Super Admin{% endif %}
+                                {% if can_access_library_admin %}{% if request.user.is_superuser %} · {% endif %}Library Admin{% endif %}
+                                {% if can_access_lab_admin %}{% if request.user.is_superuser or can_access_library_admin %} · {% endif %}Lab Admin{% endif %}
+                            </small>
                         </p>
                     </li>
                     <!-- Menu Footer-->
                     <li class="user-footer">
-                        <a href="#" class="btn btn-default btn-flat">Profile</a>
+                        {% if request.user.is_staff %}
+                        <a href="/admin/" class="btn btn-default btn-flat">Super Admin</a>
+                        {% else %}
+                        <a href="{% url 'landing' %}" class="btn btn-default btn-flat">Home</a>
+                        {% endif %}
                         <form method="post" action="{% if '/lab/' in request.path %}{% url 'lab:logout' %}{% else %}{% url 'library_logout' %}{% endif %}" class="d-inline float-right">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-default btn-flat">Sign out</button>

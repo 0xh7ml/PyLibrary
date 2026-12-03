@@ -67,7 +67,7 @@
                             <th>Reporter</th>
                             <th>Status</th>
                             <th>Reported At</th>
-                            <th class="text-end">Action</th>
+                            <th class="text-right">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -102,7 +102,7 @@
                                 {% endif %}
                             </td>
                             <td><small class="text-muted">{{ t.created_at|date:"Y-m-d H:i" }}</small></td>
-                            <td class="text-end">
+                            <td class="text-right">
                                 <a href="{% url 'lab:ticket_edit' t.id %}" class="btn btn-sm btn-outline-primary">
                                     <i class="fas fa-edit me-1"></i> Manage
                                 </a>

@@ -145,7 +145,7 @@
                             <span class="input-group-text">
                                 <i class="fas fa-cog text-warning"></i>
                             </span>
-                            <select class="form-select" name="status" style="min-width: 180px;">
+                            <select class="form-control" name="status" style="min-width: 180px;">
                                 <option value="">-- All Status --</option>
                                 <option value="Available" {% if request.GET.status == "Available" %}selected{% endif %}>Available</option>
                                 <option value="Reserved" {% if request.GET.status == "Reserved" %}selected{% endif %}>Reserved</option>
@@ -165,7 +165,7 @@
                             {% endif %}
                         </div>
                     </div>
-                    <div class="col-auto ms-auto">
+                    <div class="col-auto ml-auto">
                         <a href="{% url 'library:elibrary_seat_create' %}" class="btn btn-success px-4">
                             <i class="fas fa-plus me-1"></i>Add ELibrary Seat
                         </a>
