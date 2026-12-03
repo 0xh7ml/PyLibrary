@@ -217,7 +217,7 @@ def api_lab_session(request):
     try:
         with transaction.atomic():
             # Check for existing active session
-            active_session = LabSession.objects.filter(
+            active_session = LabSession.objects.select_for_update().filter(
                 content_type=content_type,
                 object_id=user.id,
                 status='Active',
@@ -225,7 +225,7 @@ def api_lab_session(request):
             ).first()
 
             if not active_session and user_type == 'student':
-                active_session = LabSession.objects.filter(
+                active_session = LabSession.objects.select_for_update().filter(
                     student=user,
                     status='Active',
                     end_time__isnull=True,
@@ -304,9 +304,9 @@ def api_lab_session(request):
                 'requires_seat_selection': True,
             })
 
-    except Exception as e:
-        logger.error(f"Error handling lab session for {student_id}: {str(e)}")
-        return JsonResponse({'status': 'error', 'message': f'Server error: {str(e)}'}, status=500)
+    except Exception:
+        logger.exception(f"Error handling lab session for {student_id}")
+        return JsonResponse({'status': 'error', 'message': 'Internal server error'}, status=500)
 
 
 def api_lab_lookup(request):

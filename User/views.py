@@ -123,16 +123,24 @@ def blocked_student_response(user):
 
 def get_user_by_id(user_id):
     """Get user (Student or Faculty) by ID number"""
-    # First try to find a student
-    student = Student.objects.filter(id_no=user_id).first()
+    user_id = str(user_id or '').strip()
+    if not user_id:
+        return None, None
+
+    student = (
+        Student.objects.select_related('department').filter(id_no=user_id).first()
+        or Student.objects.select_related('department').filter(id_no__iexact=user_id).first()
+    )
     if student:
         return student, 'student'
-    
-    # Then try to find a faculty
-    faculty = Faculty.objects.filter(id_no=user_id).first()
+
+    faculty = (
+        Faculty.objects.select_related('department').filter(id_no=user_id).first()
+        or Faculty.objects.select_related('department').filter(id_no__iexact=user_id).first()
+    )
     if faculty:
         return faculty, 'faculty'
-    
+
     return None, None
 
 def create_library_entry(user, user_type):
@@ -184,7 +192,6 @@ def departments_list_handler(request):
         return JsonResponse({'status': 'error', 'message': 'Method not allowed'}, status=405)
 
     departments = Department.objects.order_by('name').values('id', 'name')
-    print(f'Departments fetched: {list(departments)}')  # Debugging statement
     return JsonResponse({
         'status': 'success',
         'departments': list(departments)
@@ -518,58 +525,82 @@ def service_monitor_handler(request):
 @csrf_exempt
 def seat_selection_handler(request):
     """Handle seat selection for e-library service"""
-    if request.method == 'POST':
-        enforce_midnight_session_policy()
+    if request.method != 'POST':
+        return JsonResponse({'message': 'Method not allowed'}, status=405)
+
+    enforce_midnight_session_policy()
+    try:
         data = json.loads(request.body)
-        
-        student_id = data.get('student_id')  # This is actually the user database ID, not ID number
-        seat_id = data.get('seat_id')
+    except json.JSONDecodeError:
+        return JsonResponse({'message': 'Invalid request JSON'}, status=400)
 
-        if not student_id or not seat_id:
-            return JsonResponse({'message': 'User ID and Seat ID required'}, status=400)
+    student_id = data.get('student_id')  # This is actually the user database ID, not ID number
+    seat_id = data.get('seat_id')
+    requested_type = data.get('user_type')
 
-        try:
-            with transaction.atomic():
-                # Get the user - first try Student, then Faculty
+    if not student_id or not seat_id:
+        return JsonResponse({'message': 'User ID and Seat ID required'}, status=400)
+
+    try:
+        with transaction.atomic():
+            if requested_type == 'faculty':
+                user = Faculty.objects.filter(id=student_id).first()
+                user_type = 'faculty'
+            elif requested_type == 'student':
                 user = Student.objects.filter(id=student_id).first()
                 user_type = 'student'
-                
+            else:
+                user = Student.objects.filter(id=student_id).first()
+                user_type = 'student'
                 if not user:
                     user = Faculty.objects.filter(id=student_id).first()
                     user_type = 'faculty'
-                
-                if not user:
-                    return JsonResponse({'message': 'User not found'}, status=404)
 
-                if user_type == 'student' and student_block_columns_ready() and user.is_blocked:
-                    return blocked_student_response(user)
+            if not user:
+                return JsonResponse({'message': 'User not found'}, status=404)
 
-                # Get the seat
-                seat = ElibrarySeat.objects.filter(id=seat_id, status='Available').first()
-                if not seat:
-                    return JsonResponse({'message': 'Seat not available'}, status=400)
+            if user_type == 'student' and student_block_columns_ready() and user.is_blocked:
+                return blocked_student_response(user)
 
-                # Create the ELibrarySession record with generic FK
-                session = create_elibrary_session(user, user_type, seat)
+            content_type = ContentType.objects.get_for_model(user.__class__)
+            existing_active = ELibrarySession.objects.select_for_update().filter(
+                content_type=content_type,
+                object_id=user.id,
+                status='Active',
+                end_time__isnull=True,
+            ).exists()
+            if not existing_active and user_type == 'student':
+                existing_active = ELibrarySession.objects.select_for_update().filter(
+                    student=user,
+                    status='Active',
+                    end_time__isnull=True,
+                ).exists()
+            if existing_active:
+                return JsonResponse({'message': 'You already have an active e-library session.'}, status=400)
 
-                # Mark the seat as Reserved
-                seat.status = 'Reserved'
-                seat.save()
+            seat = ElibrarySeat.objects.select_for_update().filter(id=seat_id, status='Available').first()
+            if not seat:
+                return JsonResponse({'message': 'Seat not available'}, status=400)
 
-                logger.info(f"{user_type.title()} {user.name} assigned to seat {seat.pc_no}")
-                
-                return JsonResponse({
-                    'status': 'success',
-                    'message': f'Seat {seat.pc_no} assigned to {user.name}',
-                    'seat_number': seat.pc_no,
-                    'student_name': user.name,  # Keep for backward compatibility
-                    'user_name': user.name,
-                    'user_type': user_type
-                })
+            create_elibrary_session(user, user_type, seat)
 
-        except Exception as e:
-            logger.error(f"Error assigning seat for user {student_id}: {str(e)}")
-            return JsonResponse({'message': 'Internal server error'}, status=500)
+            seat.status = 'Reserved'
+            seat.save(update_fields=['status'])
+
+            logger.info(f"{user_type.title()} {user.name} assigned to seat {seat.pc_no}")
+
+            return JsonResponse({
+                'status': 'success',
+                'message': f'Seat {seat.pc_no} assigned to {user.name}',
+                'seat_number': seat.pc_no,
+                'student_name': user.name,  # Keep for backward compatibility
+                'user_name': user.name,
+                'user_type': user_type
+            })
+
+    except Exception as e:
+        logger.error(f"Error assigning seat for user {student_id}: {str(e)}")
+        return JsonResponse({'message': 'Internal server error'}, status=500)
 
 @csrf_exempt
 def submit_ticket_handler(request):

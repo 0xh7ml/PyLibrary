@@ -2,13 +2,14 @@ from datetime import date, datetime, timezone as dt_timezone
 import json
 from unittest.mock import patch
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
 from django.test import Client, TestCase
 from django.urls import reverse
 
 from Auth.models import AdminAccess
-from Library.models import Department, LibraryEntry, Student
+from Library.models import Department, ElibrarySeat, ELibrarySession, Faculty, LibraryEntry, Student
 
 User = get_user_model()
 
@@ -121,3 +122,72 @@ class DashboardStudentAndPaginationTests(TestCase):
         resp = self.client.get(reverse('library:department_list'), {'search': 'TestDept'})
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'search=TestDept&amp;page=2')
+
+
+class ElibrarySeatLockingAndFacultyKioskTests(TestCase):
+    def setUp(self):
+        self.client = Client(HTTP_HOST='localhost')
+        self.dept = Department.objects.create(name='CSE')
+        self.student = Student.objects.create(
+            name='Student One',
+            id_no='22303888',
+            email='s1@iubat.edu',
+            department=self.dept,
+        )
+        self.faculty = Faculty.objects.create(
+            name='Faculty One',
+            id_no='FAC-303',
+            email='f1@iubat.edu',
+            department=self.dept,
+        )
+        self.seat1 = ElibrarySeat.objects.create(pc_no='PC-01', layout_slot=1, status='Available')
+        self.seat2 = ElibrarySeat.objects.create(pc_no='PC-02', layout_slot=2, status='Available')
+
+    def test_faculty_case_insensitive_entry_and_seat_selection_prevents_double_booking(self):
+        self.assertTrue(hasattr(settings, 'CSRF_TRUSTED_ORIGINS'))
+        self.assertIn('http://localhost:8000', settings.CSRF_TRUSTED_ORIGINS)
+
+        entry_resp = self.client.post(
+            reverse('entry_exit_handler'),
+            data=json.dumps({'student_id': 'fac-303', 'service_type': 'library'}),
+            content_type='application/json',
+        )
+        self.assertEqual(entry_resp.status_code, 200)
+        self.assertEqual(entry_resp.json()['user_type'], 'faculty')
+
+        svc_resp = self.client.post(
+            reverse('service_monitor_handler'),
+            data=json.dumps({'student_id': 'fac-303', 'service_type': 'elibrary'}),
+            content_type='application/json',
+        )
+        self.assertEqual(svc_resp.status_code, 200)
+        svc_data = svc_resp.json()
+        self.assertTrue(svc_data['requires_seat_selection'])
+        self.assertEqual(svc_data['user_type'], 'faculty')
+
+        seat_resp = self.client.post(
+            reverse('seat_selection_handler'),
+            data=json.dumps({
+                'student_id': svc_data['user_id'],
+                'seat_id': self.seat1.id,
+                'user_type': svc_data['user_type'],
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(seat_resp.status_code, 200)
+        self.assertEqual(seat_resp.json()['user_type'], 'faculty')
+
+        # Attempting to reserve a second seat while active must fail
+        double_resp = self.client.post(
+            reverse('seat_selection_handler'),
+            data=json.dumps({
+                'student_id': svc_data['user_id'],
+                'seat_id': self.seat2.id,
+                'user_type': 'faculty',
+            }),
+            content_type='application/json',
+        )
+        self.assertEqual(double_resp.status_code, 400)
+        self.seat2.refresh_from_db()
+        self.assertEqual(self.seat2.status, 'Available')
+        self.assertEqual(ELibrarySession.objects.filter(status='Active').count(), 1)

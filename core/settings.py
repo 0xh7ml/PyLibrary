@@ -1,5 +1,5 @@
 from pathlib import Path
-from decouple import AutoConfig
+from decouple import AutoConfig, Csv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -10,12 +10,12 @@ env = AutoConfig(search_path=BASE_DIR)
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-pf##_tud9f6mqf86%0j0v$nd4#!76c0$t8tm@#ofkdu-i8^dq2'
+SECRET_KEY = env('SECRET_KEY', default='django-insecure-pf##_tud9f6mqf86%0j0v$nd4#!76c0$t8tm@#ofkdu-i8^dq2')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env('DEBUG', default=True, cast=bool)
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = env('ALLOWED_HOSTS', default='*', cast=Csv())
 
 
 # Application definition
@@ -132,10 +132,11 @@ EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = env('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER or 'noreply@example.com')
 ADMIN_EMAIL = env('ADMIN_EMAIL', default='info@iubat.org')
-CSRF_ALLOWED_ORIGINS = [
-    'http://localhost:8000',
-    'https://*.itsaikat.com',
-]
+CSRF_TRUSTED_ORIGINS = env(
+    'CSRF_TRUSTED_ORIGINS',
+    default='http://localhost:8000,http://127.0.0.1:8000,https://*.itsaikat.com',
+    cast=Csv(),
+)
 
 LOGIN_URL = '/auth/login/'
 LOGIN_REDIRECT_URL = '/library/admin/'

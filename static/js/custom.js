@@ -651,14 +651,8 @@ function initializeEntryMonitor() {
 
         const studentId = studentIdInput.value.trim();
 
-        if (!studentId) {
-            showMessage('Please enter a valid 8-digit ID.', 'warning');
-            studentIdInput.focus();
-            return false;
-        }
-
-        if (!isValidEightDigitId(studentId)) {
-            showMessage('Invalid ID. ID must be exactly 8 digits.', 'warning');
+        if (!studentId || studentId.length < 3) {
+            showMessage('Please enter a valid Student or Faculty ID.', 'warning');
             studentIdInput.focus();
             return false;
         }
@@ -736,7 +730,7 @@ function initializeEntryMonitor() {
  * @param {string} studentName - Name of the student
  * @param {string} studentId - ID of the student
  */
-function showSeatSelectionModal(studentName, studentId) {
+function showSeatSelectionModal(studentName, studentId, userType = null) {
     // Set student name in modal
     document.getElementById('modalStudentName').textContent = studentName;
     
@@ -758,7 +752,7 @@ function showSeatSelectionModal(studentName, studentId) {
         const seatSelectedHandler = function(event) {
             const seatId = event.detail.seatId;
             const seatNumber = event.detail.seatNumber;
-            selectSeat(studentId, seatId, seatNumber);
+            selectSeat(studentId, seatId, seatNumber, userType);
         };
         
         // Store handler reference for cleanup
@@ -955,7 +949,7 @@ function renderSeatLayoutAsLibraryVisual(rootElementOrId, options) {
  * @param {string} seatId - ID of the selected seat
  * @param {string} seatNumber - Number of the selected seat
  */
-function selectSeat(studentId, seatId, seatNumber) {
+function selectSeat(studentId, seatId, seatNumber, userType = null) {
     const selectedSeat = document.querySelector(`[data-seat-id="${seatId}"]`);
     if (selectedSeat) {
         selectedSeat.style.pointerEvents = 'none';
@@ -964,7 +958,8 @@ function selectSeat(studentId, seatId, seatNumber) {
     
     axios.post('/library/api/seat-selection/', {
         student_id: studentId,
-        seat_id: seatId
+        seat_id: seatId,
+        user_type: userType
     }, {
         headers: {
             'X-CSRFToken': getCSRFToken(),
@@ -1134,14 +1129,8 @@ function initializeServiceMonitor() {
         const studentIdInput = document.getElementById('studentId');
         const studentId = studentIdInput.value.trim();
         
-        if (!studentId) {
-            showMessage('Please enter or scan a valid Student/Faculty ID', 'warning');
-            studentIdInput.focus();
-            return false;
-        }
-        
-        if (studentId.length < 6) {
-            showMessage('ID must be at least 8 characters long', 'warning');
+        if (!studentId || studentId.length < 3) {
+            showMessage('Please enter a valid Student or Faculty ID.', 'warning');
             studentIdInput.focus();
             return false;
         }
@@ -1176,7 +1165,7 @@ function initializeServiceMonitor() {
                 
                 if (response.data.requires_seat_selection) {
                     // Show seat selection modal
-                    showSeatSelectionModal(response.data.student_name, response.data.student_id);
+                    showSeatSelectionModal(response.data.student_name, response.data.student_id, response.data.user_type);
                     
                     // Listen for seat selection to clear localStorage
                     document.addEventListener('seatSelected', function(event) {
