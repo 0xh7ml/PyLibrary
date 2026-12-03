@@ -213,3 +213,95 @@ class LabTimezoneBoundaryTests(TestCase):
         dec_1_row = report_resp.context['monthly_rows'][0]
         self.assertEqual(dec_1_row['report_date'], date(2026, 12, 1))
         self.assertEqual(dec_1_row['total_students'], 1)
+
+
+class LabAdminValidationAndSearchTests(TestCase):
+    def setUp(self):
+        self.client = Client(HTTP_HOST='localhost')
+        self.dept = Department.objects.create(name='CSE')
+        self.faculty = Faculty.objects.create(
+            name='Prof. Zaman',
+            id_no='FAC-202',
+            email='zaman@iubat.edu',
+            department=self.dept,
+        )
+        self.row = LabRow.objects.create(row_number=1, name='Row 1')
+        self.pc_02 = LabSeat.objects.create(row=self.row, col_index=1, pc_no='Lab PC-02', status='Available')
+
+        self.lab_admin = User.objects.create_user(username='lab_val_admin', password='Password123!')
+        AdminAccess.objects.create(user=self.lab_admin, is_lab_admin=True, is_library_admin=False)
+        self.client.post(reverse('lab:login'), {'username': 'lab_val_admin', 'password': 'Password123!'})
+
+    def test_lab_report_search_finds_faculty_sessions(self):
+        ct_fac = ContentType.objects.get_for_model(Faculty)
+        LabSession.objects.create(
+            content_type=ct_fac,
+            object_id=self.faculty.id,
+            student=None,
+            seat=self.pc_02,
+            status='Active',
+        )
+
+        resp_by_id = self.client.get(reverse('lab:report'), {'student_id': 'FAC-202'})
+        self.assertEqual(resp_by_id.status_code, 200)
+        self.assertEqual(resp_by_id.context['total_count'], 1)
+        self.assertContains(resp_by_id, 'Prof. Zaman')
+
+        resp_by_name = self.client.get(reverse('lab:report'), {'student_id': 'Zaman'})
+        self.assertEqual(resp_by_name.status_code, 200)
+        self.assertEqual(resp_by_name.context['total_count'], 1)
+
+    def test_lab_pc_add_and_edit_validate_uniqueness_and_status(self):
+        dup_add = self.client.post(
+            reverse('lab:row_add_pc', args=[self.row.id]),
+            {'pc_no': 'lab pc-02', 'status': 'Available'},
+        )
+        self.assertEqual(dup_add.status_code, 400)
+
+        bad_status_add = self.client.post(
+            reverse('lab:row_add_pc', args=[self.row.id]),
+            {'pc_no': 'Lab PC-03', 'status': 'Reserved'},
+        )
+        self.assertEqual(bad_status_add.status_code, 400)
+
+        # Auto-naming skips existing 'Lab PC-02' even when count + 1 == 2
+        auto_add = self.client.post(
+            reverse('lab:row_add_pc', args=[self.row.id]),
+            {'pc_no': '', 'status': 'Available'},
+        )
+        self.assertEqual(auto_add.status_code, 200)
+        self.assertEqual(auto_add.json()['pc_no'], 'Lab PC-03')
+
+        new_seat = LabSeat.objects.get(pc_no='Lab PC-03')
+        dup_edit = self.client.post(
+            reverse('lab:seat_edit', args=[new_seat.id]),
+            {'pc_no': 'Lab PC-02', 'status': 'Available'},
+        )
+        self.assertEqual(dup_edit.status_code, 400)
+
+        bad_status_edit = self.client.post(
+            reverse('lab:seat_edit', args=[new_seat.id]),
+            {'pc_no': 'Lab PC-03', 'status': 'InvalidStatus'},
+        )
+        self.assertEqual(bad_status_edit.status_code, 400)
+
+    def test_lab_admin_endpoints_enforce_csrf(self):
+        csrf_client = Client(HTTP_HOST='localhost', enforce_csrf_checks=True)
+        login_page = csrf_client.get(reverse('lab:login'))
+        csrf_token = login_page.cookies['csrftoken'].value
+        csrf_client.post(
+            reverse('lab:login'),
+            {'username': 'lab_val_admin', 'password': 'Password123!', 'csrfmiddlewaretoken': csrf_token},
+        )
+
+        no_csrf = csrf_client.post(reverse('lab:row_create'), {'name': 'No CSRF Row'})
+        self.assertEqual(no_csrf.status_code, 403)
+
+        new_token = csrf_client.cookies['csrftoken'].value
+        with_csrf = csrf_client.post(
+            reverse('lab:row_create'),
+            {'name': 'Safe Row'},
+            HTTP_X_CSRFTOKEN=new_token,
+        )
+        self.assertEqual(with_csrf.status_code, 200)
+        self.assertTrue(LabRow.objects.filter(name='Safe Row').exists())

@@ -667,7 +667,6 @@ def lab_seat_list(request):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_row_create(request):
     """Create a new Lab Row (Bench)"""
     if request.method != 'POST':
@@ -689,7 +688,6 @@ def lab_row_create(request):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_row_delete(request, row_id):
     """Delete a Lab Row and its associated workstations"""
     if request.method != 'POST':
@@ -710,7 +708,6 @@ def lab_row_delete(request, row_id):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_row_rename(request, row_id):
     """Rename a Lab Row"""
     if request.method != 'POST':
@@ -727,7 +724,6 @@ def lab_row_rename(request, row_id):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_row_add_pc(request, row_id):
     """Add a Workstation (PC) to the specified row (Max 100 items per row)"""
     if request.method != 'POST':
@@ -741,12 +737,23 @@ def lab_row_add_pc(request, row_id):
     next_col = max_col + 1
 
     pc_no = request.POST.get('pc_no', '').strip()
-    status = request.POST.get('status', 'Available')
+    status = request.POST.get('status', 'Available').strip() or 'Available'
     notes = request.POST.get('notes', '').strip()
 
-    if not pc_no:
-        total_pcs_count = LabSeat.objects.filter(is_space=False).count() + 1
-        pc_no = f"Lab PC-{total_pcs_count:02d}"
+    if status not in {'Available', 'Maintenance'}:
+        return JsonResponse({'status': 'error', 'message': 'Invalid workstation status.'}, status=400)
+
+    if pc_no:
+        if LabSeat.objects.filter(is_space=False, pc_no__iexact=pc_no).exists():
+            return JsonResponse(
+                {'status': 'error', 'message': f'Workstation "{pc_no}" already exists.'},
+                status=400,
+            )
+    else:
+        idx = LabSeat.objects.filter(is_space=False).count() + 1
+        while LabSeat.objects.filter(is_space=False, pc_no__iexact=f"Lab PC-{idx:02d}").exists():
+            idx += 1
+        pc_no = f"Lab PC-{idx:02d}"
 
     seat = LabSeat.objects.create(
         row=row,
@@ -768,7 +775,6 @@ def lab_row_add_pc(request, row_id):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_row_add_space(request, row_id):
     """Add one or more Empty Spaces (Aisle / Walkway) to the specified row"""
     if request.method != 'POST':
@@ -810,7 +816,6 @@ def lab_row_add_space(request, row_id):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_seat_toggle_status(request, seat_id):
     """Toggle PC status between Available and Maintenance"""
     if request.method != 'POST':
@@ -834,7 +839,6 @@ def lab_seat_toggle_status(request, seat_id):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_seat_edit(request, seat_id):
     """Update PC details (name, status, notes)"""
     if request.method != 'POST':
@@ -842,15 +846,24 @@ def lab_seat_edit(request, seat_id):
 
     seat = get_object_or_404(LabSeat, id=seat_id, is_space=False)
     pc_no = request.POST.get('pc_no', '').strip()
-    status = request.POST.get('status', seat.status)
+    status = request.POST.get('status', seat.status).strip()
     notes = request.POST.get('notes', '').strip()
 
     if not pc_no:
         return JsonResponse({'status': 'error', 'message': 'PC number cannot be empty.'}, status=400)
 
-    seat.pc_no = pc_no
+    if LabSeat.objects.filter(is_space=False, pc_no__iexact=pc_no).exclude(pk=seat.pk).exists():
+        return JsonResponse(
+            {'status': 'error', 'message': f'Workstation "{pc_no}" already exists.'},
+            status=400,
+        )
+
     if seat.status != 'Reserved':
+        if status not in {'Available', 'Maintenance'}:
+            return JsonResponse({'status': 'error', 'message': 'Invalid workstation status.'}, status=400)
         seat.status = status
+
+    seat.pc_no = pc_no
     seat.notes = notes
     seat.save(update_fields=['pc_no', 'status', 'notes'])
 
@@ -863,7 +876,6 @@ def lab_seat_edit(request, seat_id):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_seat_move(request, seat_id):
     """Move a PC or Empty Space left or right within its row"""
     if request.method != 'POST':
@@ -898,7 +910,6 @@ def lab_seat_move(request, seat_id):
 
 
 @lab_admin_required
-@csrf_exempt
 def lab_seat_delete(request, seat_id):
     """Delete a PC or empty space and reorder remaining row items"""
     if request.method != 'POST':
@@ -939,7 +950,7 @@ def lab_report(request):
     report_year = request.GET.get('report_year', '')
     report_month = request.GET.get('report_month', '')
 
-    queryset = LabSession.objects.select_related('seat', 'student__department').order_by('-start_time')
+    queryset = LabSession.objects.select_related('seat', 'student__department', 'content_type').order_by('-start_time')
 
     department_names = list(Department.objects.order_by('name').values_list('name', flat=True))
     today = timezone.localdate()
@@ -999,7 +1010,17 @@ def lab_report(request):
             pass
 
     if student_id:
+        student_ct = ContentType.objects.get_for_model(Student)
+        faculty_ct = ContentType.objects.get_for_model(Faculty)
+        matching_student_ids = Student.objects.filter(
+            Q(id_no__icontains=student_id) | Q(name__icontains=student_id)
+        ).values_list('id', flat=True)
+        matching_faculty_ids = Faculty.objects.filter(
+            Q(id_no__icontains=student_id) | Q(name__icontains=student_id)
+        ).values_list('id', flat=True)
         queryset = queryset.filter(
+            Q(content_type=student_ct, object_id__in=matching_student_ids) |
+            Q(content_type=faculty_ct, object_id__in=matching_faculty_ids) |
             Q(student__id_no__icontains=student_id) |
             Q(student__name__icontains=student_id)
         )
