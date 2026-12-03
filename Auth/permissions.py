@@ -66,12 +66,12 @@ def _is_api_or_ajax_request(request):
     )
 
 
-def _portal_required(check_fn, portal_name):
+def _portal_required(check_fn, portal_name, login_url_name):
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped(request, *args, **kwargs):
             if not request.user.is_authenticated:
-                return redirect_to_login(request.get_full_path())
+                return redirect_to_login(request.get_full_path(), login_url=resolve_url(login_url_name))
             if not check_fn(request.user):
                 if _is_api_or_ajax_request(request):
                     return JsonResponse(
@@ -96,5 +96,5 @@ def _portal_required(check_fn, portal_name):
     return decorator
 
 
-lab_admin_required = _portal_required(has_lab_admin_access, 'Lab Admin')
-library_admin_required = _portal_required(has_library_admin_access, 'Library Admin')
+lab_admin_required = _portal_required(has_lab_admin_access, 'Lab Admin', 'lab:login')
+library_admin_required = _portal_required(has_library_admin_access, 'Library Admin', 'library_login')

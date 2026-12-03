@@ -5,7 +5,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PyLibrary - Login</title>
+    <title>PyLibrary - {{ portal_title|default:"Login" }}</title>
     <link rel="stylesheet" href="{% static 'css/users.bootstrap.min.css' %}" />
     <style>
       /* Custom styles for login page */
@@ -21,7 +21,7 @@
   </head>
   <body>
     <div class="login-container">
-      <h2 class="text-center">Login</h2>
+      <h2 class="text-center h4 mb-3">{{ portal_title|default:"Login" }}</h2>
       {% if messages %} 
         {% for message in messages %} 
           {% if message.tags == "success" %}
@@ -37,7 +37,7 @@
       {% endif %}
       <form method="POST">
         {% csrf_token %}
-        <input type="hidden" name="next" value="{{ request.GET.next }}" />
+        <input type="hidden" name="next" value="{{ next_url }}" />
         <div class="form-group">
           <label for="username">Username:</label>
           <input

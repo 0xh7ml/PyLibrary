@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 from django.urls import reverse
 
+from Auth.middleware import LAB_SESSION_COOKIE, LIBRARY_SESSION_COOKIE
 from Auth.models import AdminAccess
 
 User = get_user_model()
@@ -27,6 +28,8 @@ class SiteRoutingAndLandingPageTests(TestCase):
         self.assertEqual(self.client.get('/library/service-monitor/').status_code, 200)
         self.assertEqual(self.client.get('/lab/').status_code, 200)
         self.assertEqual(self.client.get('/admin/login/').status_code, 200)
+        self.assertEqual(self.client.get('/lab/admin/login/').status_code, 200)
+        self.assertEqual(self.client.get('/library/admin/login/').status_code, 200)
 
 
 class MainAdminUserPortalAccessTests(TestCase):
@@ -120,59 +123,101 @@ class PortalAccessControlTests(TestCase):
             password='Password123!',
         )
 
-    def test_lab_admin_login_redirect_and_portal_isolation(self):
-        login_resp = self.client.post(
-            reverse('login'),
+    def test_simultaneous_lab_library_and_super_admin_sessions_in_same_browser(self):
+        # 1. Log in as Lab Admin in tab 1
+        lab_login = self.client.post(
+            reverse('lab:login'),
             {'username': 'labadmin', 'password': 'Password123!'},
         )
-        self.assertRedirects(login_resp, '/lab/admin/')
+        self.assertRedirects(lab_login, '/lab/admin/')
+        self.assertIn(LAB_SESSION_COOKIE, self.client.cookies)
 
-        lab_resp = self.client.get('/lab/admin/')
-        self.assertEqual(lab_resp.status_code, 200)
-        self.assertNotContains(lab_resp, 'Switch to Library Admin')
-        self.assertNotContains(lab_resp, 'Switch to Library Dashboard')
+        # 2. Opening Library Admin in tab 2 redirects to Library Login instead of 403
+        unauth_lib = self.client.get('/library/admin/')
+        self.assertRedirects(unauth_lib, '/library/admin/login/?next=/library/admin/')
 
-        lib_resp = self.client.get('/library/admin/')
-        self.assertEqual(lib_resp.status_code, 403)
-        self.assertContains(lib_resp, 'Library Admin', status_code=403)
-
-    def test_library_admin_login_redirect_and_portal_isolation(self):
-        login_resp = self.client.post(
-            reverse('login'),
+        # 3. Log in as Library Admin in tab 2
+        lib_login = self.client.post(
+            reverse('library_login'),
             {'username': 'libadmin', 'password': 'Password123!'},
         )
-        self.assertRedirects(login_resp, '/library/admin/')
+        self.assertRedirects(lib_login, '/library/admin/')
+        self.assertIn(LIBRARY_SESSION_COOKIE, self.client.cookies)
 
-        lib_resp = self.client.get('/library/admin/')
-        self.assertEqual(lib_resp.status_code, 200)
-        self.assertNotContains(lib_resp, 'Switch to Lab Admin')
+        # 4. Log in as Super Admin in tab 3 (/admin/)
+        self.client.force_login(self.superuser)
 
-        manage_students_resp = self.client.get(reverse('library:student_list'))
-        self.assertEqual(manage_students_resp.status_code, 200)
-        self.assertTrue(reverse('library:student_list').startswith('/library/admin/'))
+        # 5. All three sessions stay active simultaneously in the same browser
+        lab_dash = self.client.get('/lab/admin/')
+        self.assertEqual(lab_dash.status_code, 200)
+        self.assertContains(lab_dash, 'Labadmin')
 
-        lab_resp = self.client.get('/lab/admin/')
-        self.assertEqual(lab_resp.status_code, 403)
-        self.assertContains(lab_resp, 'Lab Admin', status_code=403)
+        lib_dash = self.client.get('/library/admin/')
+        self.assertEqual(lib_dash.status_code, 200)
+        self.assertContains(lib_dash, 'Libadmin')
 
-    def test_ajax_denied_returns_json_403(self):
-        self.client.force_login(self.library_admin)
+        sa_dash = self.client.get('/admin/')
+        self.assertEqual(sa_dash.status_code, 200)
+
+        # 6. Logging out of Lab Admin only logs out Lab Admin
+        lab_out = self.client.post(reverse('lab:logout'))
+        self.assertRedirects(lab_out, '/lab/admin/login/')
+
+        self.assertRedirects(self.client.get('/lab/admin/'), '/lab/admin/login/?next=/lab/admin/')
+        self.assertEqual(self.client.get('/library/admin/').status_code, 200)
+        self.assertEqual(self.client.get('/admin/').status_code, 200)
+
+    def test_lab_admin_cannot_login_to_library_portal_and_vice_versa(self):
+        resp_lib = self.client.post(
+            reverse('library_login'),
+            {'username': 'labadmin', 'password': 'Password123!'},
+        )
+        self.assertEqual(resp_lib.status_code, 403)
+        self.assertContains(resp_lib, 'does not have Library Admin access', status_code=403)
+
+        resp_lab = self.client.post(
+            reverse('lab:login'),
+            {'username': 'libadmin', 'password': 'Password123!'},
+        )
+        self.assertEqual(resp_lab.status_code, 403)
+        self.assertContains(resp_lab, 'does not have Lab Admin access', status_code=403)
+
+    def test_auth_login_redirects_each_role_to_its_portal(self):
+        c1 = Client(HTTP_HOST='localhost')
+        r1 = c1.post(reverse('login'), {'username': 'labadmin', 'password': 'Password123!'})
+        self.assertRedirects(r1, '/lab/admin/')
+        self.assertEqual(c1.get('/lab/admin/').status_code, 200)
+
+        c2 = Client(HTTP_HOST='localhost')
+        r2 = c2.post(reverse('login'), {'username': 'libadmin', 'password': 'Password123!'})
+        self.assertRedirects(r2, '/library/admin/')
+        self.assertEqual(c2.get('/library/admin/').status_code, 200)
+        self.assertEqual(c2.get(reverse('library:student_list')).status_code, 200)
+
+    def test_ajax_unauthenticated_or_denied_returns_expected_status(self):
+        self.client.post(
+            reverse('library_login'),
+            {'username': 'libadmin', 'password': 'Password123!'},
+        )
+        # Library Admin has no Lab session -> redirected to lab:login
         resp = self.client.post(
             reverse('lab:row_create'),
             {'name': 'Row X'},
             HTTP_X_REQUESTED_WITH='XMLHttpRequest',
         )
-        self.assertEqual(resp.status_code, 403)
-        self.assertEqual(resp.json()['success'], False)
+        self.assertEqual(resp.status_code, 302)
 
     def test_dual_role_and_superuser_access_both_portals(self):
         for user in (self.both_admin, self.superuser):
-            self.client.force_login(user)
-            lib_resp = self.client.get('/library/admin/')
+            c = Client(HTTP_HOST='localhost')
+            c.post(reverse('library_login'), {'username': user.username, 'password': 'Password123!'})
+            c.post(reverse('lab:login'), {'username': user.username, 'password': 'Password123!'})
+
+            lib_resp = c.get('/library/admin/')
             self.assertEqual(lib_resp.status_code, 200)
             self.assertContains(lib_resp, 'Switch to Lab Admin')
 
-            lab_resp = self.client.get('/lab/admin/')
+            lab_resp = c.get('/lab/admin/')
             self.assertEqual(lab_resp.status_code, 200)
             self.assertContains(lab_resp, 'Switch to Library Admin')
 

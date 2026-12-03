@@ -1,4 +1,5 @@
 from django.urls import path
+from Auth.views import lab_login_view, lab_logout_view
 from . import views
 
 app_name = 'lab'
@@ -13,7 +14,9 @@ urlpatterns = [
     path('api/register/', views.api_lab_registration, name='api_register'),
     path('api/ticket/', views.api_lab_ticket, name='api_ticket'),
 
-    # Lab Admin Dashboard
+    # Lab Admin Login / Logout & Dashboard
+    path('admin/login/', lab_login_view, name='login'),
+    path('admin/logout/', lab_logout_view, name='logout'),
     path('admin/', views.lab_dashboard, name='dashboard'),
 
     # Visual Lab Workstations & Row Layout Designer

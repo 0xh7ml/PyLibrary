@@ -58,7 +58,7 @@
                     <!-- Menu Footer-->
                     <li class="user-footer">
                         <a href="#" class="btn btn-default btn-flat">Profile</a>
-                        <form method="post" action="{% url 'logout' %}" class="d-inline float-right">
+                        <form method="post" action="{% if '/lab/' in request.path %}{% url 'lab:logout' %}{% else %}{% url 'library_logout' %}{% endif %}" class="d-inline float-right">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-default btn-flat">Sign out</button>
                         </form>
