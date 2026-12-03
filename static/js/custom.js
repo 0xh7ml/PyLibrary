@@ -543,7 +543,7 @@ function initializeEntryMonitor() {
         registrationDepartment.disabled = true;
         registrationDepartment.innerHTML = '<option value="">Loading departments...</option>';
 
-        return axios.get('/api/departments/', { timeout: 10000 })
+        return axios.get('/library/api/departments/', { timeout: 10000 })
             .then(function(response) {
                 if (response.data && response.data.status === 'success' && Array.isArray(response.data.departments)) {
                     populateDepartmentOptions(response.data.departments);
@@ -586,7 +586,7 @@ function initializeEntryMonitor() {
         submitBtn.disabled = true;
         submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing Entry...';
 
-        axios.post('/api/entry-exit/', {
+        axios.post('/library/api/entry-exit/', {
             student_id: studentId,
             service_type: 'library'
         }, {
@@ -690,7 +690,7 @@ function initializeEntryMonitor() {
             registrationSubmitBtn.disabled = true;
             registrationSubmitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Registering...';
 
-            axios.post('/api/entry-registration/', {
+            axios.post('/library/api/entry-registration/', {
                 student_id: scannedId,
                 name: name,
                 email: email,
@@ -741,7 +741,7 @@ function showSeatSelectionModal(studentName, studentId) {
     document.getElementById('modalStudentName').textContent = studentName;
     
     // Load PC layout
-    axios.get('/pc-layout/', {
+    axios.get('/library/pc-layout/', {
         timeout: 5000
     })
     .then(function(response) {
@@ -962,7 +962,7 @@ function selectSeat(studentId, seatId, seatNumber) {
         selectedSeat.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
     }
     
-    axios.post('/api/seat-selection/', {
+    axios.post('/library/api/seat-selection/', {
         student_id: studentId,
         seat_id: seatId
     }, {
@@ -1074,7 +1074,7 @@ function initializeServiceMonitor() {
             return;
         }
 
-        axios.get('/pc-layout/', { timeout: 7000 })
+        axios.get('/library/pc-layout/', { timeout: 7000 })
             .then(function(response) {
                 renderServiceReadOnlyPcLayout(response.data);
                 if (servicePcLastSync) {
@@ -1157,7 +1157,7 @@ function initializeServiceMonitor() {
         console.log('Sending service request with student ID:', studentId);
         
         // Submit using axios with timeout
-        axios.post('/api/service-monitor/', {
+        axios.post('/library/api/service-monitor/', {
             student_id: studentId,
             service_type: 'elibrary'
         }, {
@@ -1363,7 +1363,7 @@ function initializeTicketSubmission() {
         submitTicketFormBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Submitting...';
         
         // Submit ticket
-        axios.post('/api/submit-ticket/', {
+        axios.post('/library/api/submit-ticket/', {
             student_id: studentId,
             title: title,
             issue_type: issueType,

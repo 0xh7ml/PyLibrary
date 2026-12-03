@@ -48,11 +48,11 @@ def is_url_allowed_for_user(user, url_path):
     """Check whether an internal redirect target matches the user's portal access."""
     if not url_path:
         return False
-    if url_path.startswith('/sa/'):
+    if url_path.startswith('/admin'):
         return bool(user and user.is_authenticated and user.is_active and user.is_staff)
     if url_path.startswith('/lab/admin'):
         return has_lab_admin_access(user)
-    if url_path.startswith('/admin'):
+    if url_path.startswith('/library/admin'):
         return has_library_admin_access(user)
     return True
 

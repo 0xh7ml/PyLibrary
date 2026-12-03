@@ -685,7 +685,10 @@
             <div class="clock-pill" id="clockElement">
                 <i class="far fa-clock text-primary me-1"></i> --:--:--
             </div>
-            <a href="/" class="btn btn-outline-secondary btn-sm" title="Switch to Library Terminal">
+            <a href="{% url 'landing' %}" class="btn btn-outline-dark btn-sm" title="Back to Home">
+                <i class="fas fa-home me-1"></i> Home
+            </a>
+            <a href="{% url 'entry_monitor' %}" class="btn btn-outline-secondary btn-sm" title="Switch to Library Terminal">
                 <i class="fas fa-book-reader me-1"></i> Library Station
             </a>
             <a href="{% url 'lab:dashboard' %}" class="btn btn-primary btn-sm" title="Open Lab Admin Dashboard">

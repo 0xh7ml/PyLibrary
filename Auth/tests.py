@@ -7,7 +7,29 @@ from Auth.models import AdminAccess
 User = get_user_model()
 
 
-class SaUserPortalAccessTests(TestCase):
+class SiteRoutingAndLandingPageTests(TestCase):
+    def setUp(self):
+        self.client = Client(HTTP_HOST='localhost')
+
+    def test_landing_page_has_portal_links_and_creator_info(self):
+        resp = self.client.get('/')
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, '/library/')
+        self.assertContains(resp, '/library/admin/')
+        self.assertContains(resp, '/lab/')
+        self.assertContains(resp, '/lab/admin/')
+        self.assertContains(resp, '/admin/')
+        self.assertContains(resp, 'Md. Taher Bin Omar Hijbullah')
+        self.assertContains(resp, 'Md. Kamrul Islam Saikat')
+
+    def test_public_library_and_lab_routes_respond_200(self):
+        self.assertEqual(self.client.get('/library/').status_code, 200)
+        self.assertEqual(self.client.get('/library/service-monitor/').status_code, 200)
+        self.assertEqual(self.client.get('/lab/').status_code, 200)
+        self.assertEqual(self.client.get('/admin/login/').status_code, 200)
+
+
+class MainAdminUserPortalAccessTests(TestCase):
     def setUp(self):
         self.client = Client(HTTP_HOST='localhost')
         self.superuser = User.objects.create_superuser(
@@ -16,16 +38,19 @@ class SaUserPortalAccessTests(TestCase):
             password='Password123!',
         )
 
-    def test_sa_user_forms_include_lab_and_library_admin_options(self):
+    def test_main_admin_user_forms_include_lab_and_library_admin_options(self):
         self.client.force_login(self.superuser)
 
-        add_resp = self.client.get('/sa/auth/user/add/')
+        admin_home = self.client.get('/admin/')
+        self.assertEqual(admin_home.status_code, 200)
+
+        add_resp = self.client.get('/admin/auth/user/add/')
         self.assertEqual(add_resp.status_code, 200)
         self.assertContains(add_resp, 'name="is_lab_admin"')
         self.assertContains(add_resp, 'name="is_library_admin"')
 
         create_resp = self.client.post(
-            '/sa/auth/user/add/',
+            '/admin/auth/user/add/',
             {
                 'username': 'lab_only_user',
                 'password_1': 'ComplexPass123!',
@@ -41,12 +66,12 @@ class SaUserPortalAccessTests(TestCase):
         self.assertTrue(created_user.admin_access.is_lab_admin)
         self.assertFalse(created_user.admin_access.is_library_admin)
 
-        change_resp = self.client.get(f'/sa/auth/user/{created_user.pk}/change/')
+        change_resp = self.client.get(f'/admin/auth/user/{created_user.pk}/change/')
         self.assertEqual(change_resp.status_code, 200)
         self.assertContains(change_resp, 'name="is_lab_admin"')
         self.assertContains(change_resp, 'name="is_library_admin"')
 
-        list_resp = self.client.get('/sa/auth/user/')
+        list_resp = self.client.get('/admin/auth/user/')
         self.assertEqual(list_resp.status_code, 200)
         self.assertContains(list_resp, 'Lab Admin')
         self.assertContains(list_resp, 'Library Admin')
@@ -100,14 +125,14 @@ class PortalAccessControlTests(TestCase):
             reverse('login'),
             {'username': 'labadmin', 'password': 'Password123!'},
         )
-        self.assertRedirects(login_resp, reverse('lab:dashboard'))
+        self.assertRedirects(login_resp, '/lab/admin/')
 
-        lab_resp = self.client.get(reverse('lab:dashboard'))
+        lab_resp = self.client.get('/lab/admin/')
         self.assertEqual(lab_resp.status_code, 200)
         self.assertNotContains(lab_resp, 'Switch to Library Admin')
         self.assertNotContains(lab_resp, 'Switch to Library Dashboard')
 
-        lib_resp = self.client.get(reverse('home'))
+        lib_resp = self.client.get('/library/admin/')
         self.assertEqual(lib_resp.status_code, 403)
         self.assertContains(lib_resp, 'Library Admin', status_code=403)
 
@@ -116,13 +141,17 @@ class PortalAccessControlTests(TestCase):
             reverse('login'),
             {'username': 'libadmin', 'password': 'Password123!'},
         )
-        self.assertRedirects(login_resp, reverse('home'))
+        self.assertRedirects(login_resp, '/library/admin/')
 
-        lib_resp = self.client.get(reverse('home'))
+        lib_resp = self.client.get('/library/admin/')
         self.assertEqual(lib_resp.status_code, 200)
         self.assertNotContains(lib_resp, 'Switch to Lab Admin')
 
-        lab_resp = self.client.get(reverse('lab:dashboard'))
+        manage_students_resp = self.client.get(reverse('library:student_list'))
+        self.assertEqual(manage_students_resp.status_code, 200)
+        self.assertTrue(reverse('library:student_list').startswith('/library/admin/'))
+
+        lab_resp = self.client.get('/lab/admin/')
         self.assertEqual(lab_resp.status_code, 403)
         self.assertContains(lab_resp, 'Lab Admin', status_code=403)
 
@@ -139,11 +168,11 @@ class PortalAccessControlTests(TestCase):
     def test_dual_role_and_superuser_access_both_portals(self):
         for user in (self.both_admin, self.superuser):
             self.client.force_login(user)
-            lib_resp = self.client.get(reverse('home'))
+            lib_resp = self.client.get('/library/admin/')
             self.assertEqual(lib_resp.status_code, 200)
             self.assertContains(lib_resp, 'Switch to Lab Admin')
 
-            lab_resp = self.client.get(reverse('lab:dashboard'))
+            lab_resp = self.client.get('/lab/admin/')
             self.assertEqual(lab_resp.status_code, 200)
             self.assertContains(lab_resp, 'Switch to Library Admin')
 

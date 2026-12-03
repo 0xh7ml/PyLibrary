@@ -1,0 +1,320 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ APP_NAME|default:"PyLibrary" }} - Home</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #f4f6f9;
+            background-image: linear-gradient(rgba(244, 246, 249, 0.9), rgba(244, 246, 249, 0.9)), url("{% static 'img/IMG-20260418-WA0005.jpg' %}");
+            background-size: cover;
+            background-position: center center;
+            background-attachment: fixed;
+            color: #1e293b;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .top-nav {
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            padding: 0.85rem 1.5rem;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+        }
+
+        .brand-logo {
+            width: 42px;
+            height: 42px;
+            object-fit: contain;
+        }
+
+        .iubat-logo {
+            height: 40px;
+            width: auto;
+        }
+
+        .portal-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .portal-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.09);
+        }
+
+        .icon-badge {
+            width: 52px;
+            height: 52px;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.4rem;
+        }
+
+        .creator-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .creator-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+        }
+
+        .avatar-img {
+            width: 88px;
+            height: 88px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid #3b82f6;
+        }
+
+        .avatar-circle {
+            width: 88px;
+            height: 88px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #2563eb, #4f46e5);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .site-footer {
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            margin-top: auto;
+            padding: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <header class="top-nav">
+        <div class="container d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <a href="{% url 'landing' %}" class="d-flex align-items-center gap-3 text-decoration-none text-dark">
+                <img src="{% static 'img/logo.png' %}" alt="PyLibrary Logo" class="brand-logo">
+                <div>
+                    <div class="fw-bold fs-5 lh-sm">{{ APP_NAME|default:"PyLibrary" }}</div>
+                    <small class="text-muted">IUBAT Library &amp; Computer Lab Management System</small>
+                </div>
+            </a>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <a href="{% url 'entry_monitor' %}" class="btn btn-outline-primary btn-sm">
+                    <i class="fas fa-book-reader me-1"></i> Library Station
+                </a>
+                <a href="{% url 'lab:portal' %}" class="btn btn-outline-info btn-sm">
+                    <i class="fas fa-microchip me-1"></i> Lab Station
+                </a>
+                <a href="/admin/" class="btn btn-dark btn-sm">
+                    <i class="fas fa-user-shield me-1"></i> Super Admin
+                </a>
+                <img src="{% static 'img/logo-iubat.png' %}" alt="IUBAT Logo" class="iubat-logo ms-2">
+            </div>
+        </div>
+    </header>
+
+    <main class="container py-5">
+        <!-- Hero -->
+        <section class="text-center mb-5">
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2 rounded-pill mb-3">
+                Campus Digital Access &amp; Administration
+            </span>
+            <h1 class="display-6 fw-bold text-dark mb-3">Welcome to {{ APP_NAME|default:"PyLibrary" }}</h1>
+            <p class="lead text-muted mx-auto" style="max-width: 720px;">
+                Unified digital portal for IUBAT Main Library, E-Library, and Computer Lab entry-exit tracking,
+                workstation allocation, reporting, and administration.
+            </p>
+        </section>
+
+        <!-- Portals & Admin Logins -->
+        <section class="mb-5">
+            <div class="row g-4">
+                <!-- Library Card -->
+                <div class="col-md-6 col-lg-4">
+                    <div class="portal-card p-4 h-100 d-flex flex-column">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <div class="icon-badge bg-primary-subtle text-primary">
+                                <i class="fas fa-book-reader"></i>
+                            </div>
+                            <div>
+                                <h2 class="h5 fw-bold mb-0">Library Portal</h2>
+                                <small class="text-muted">Main Library &amp; E-Library</small>
+                            </div>
+                        </div>
+                        <p class="text-muted small mb-4">
+                            Access the student entry/exit kiosk, e-library PC service monitor, or sign in to the Library Admin dashboard.
+                        </p>
+                        <div class="mt-auto d-grid gap-2">
+                            <a href="{% url 'home' %}" class="btn btn-primary">
+                                <i class="fas fa-sign-in-alt me-2"></i>Library Admin Login
+                            </a>
+                            <div class="d-flex gap-2">
+                                <a href="{% url 'entry_monitor' %}" class="btn btn-outline-primary btn-sm flex-fill">
+                                    <i class="fas fa-door-open me-1"></i>Entry Station
+                                </a>
+                                <a href="{% url 'service_monitor' %}" class="btn btn-outline-secondary btn-sm flex-fill">
+                                    <i class="fas fa-desktop me-1"></i>E-Library
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Computer Lab Card -->
+                <div class="col-md-6 col-lg-4">
+                    <div class="portal-card p-4 h-100 d-flex flex-column">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <div class="icon-badge bg-info-subtle text-info">
+                                <i class="fas fa-microchip"></i>
+                            </div>
+                            <div>
+                                <h2 class="h5 fw-bold mb-0">Computer Lab Portal</h2>
+                                <small class="text-muted">Workstations &amp; Sessions</small>
+                            </div>
+                        </div>
+                        <p class="text-muted small mb-4">
+                            Launch the live Computer Lab workstation terminal for student check-in or sign in to manage lab rows, PCs, and reports.
+                        </p>
+                        <div class="mt-auto d-grid gap-2">
+                            <a href="{% url 'lab:dashboard' %}" class="btn btn-info text-white">
+                                <i class="fas fa-sign-in-alt me-2"></i>Lab Admin Login
+                            </a>
+                            <a href="{% url 'lab:portal' %}" class="btn btn-outline-info btn-sm">
+                                <i class="fas fa-terminal me-1"></i>Open Lab Station (/lab/)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Super Admin Card -->
+                <div class="col-md-12 col-lg-4">
+                    <div class="portal-card p-4 h-100 d-flex flex-column">
+                        <div class="d-flex align-items-center gap-3 mb-3">
+                            <div class="icon-badge bg-dark-subtle text-dark">
+                                <i class="fas fa-user-shield"></i>
+                            </div>
+                            <div>
+                                <h2 class="h5 fw-bold mb-0">Main Super Admin</h2>
+                                <small class="text-muted">Central System Control</small>
+                            </div>
+                        </div>
+                        <p class="text-muted small mb-4">
+                            Manage system-wide records, create Lab Admin and Library Admin user accounts, and configure portal permissions.
+                        </p>
+                        <div class="mt-auto d-grid gap-2">
+                            <a href="/admin/" class="btn btn-dark">
+                                <i class="fas fa-cogs me-2"></i>Super Admin Login (/admin/)
+                            </a>
+                            <a href="{% url 'login' %}" class="btn btn-outline-dark btn-sm">
+                                <i class="fas fa-key me-1"></i>Staff Portal Sign In (/auth/login/)
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- About & Creators -->
+        <section class="pt-3">
+            <div class="portal-card p-4 p-md-5">
+                <div class="text-center mb-4">
+                    <h2 class="h3 fw-bold mb-2">About the Project &amp; Creators</h2>
+                    <p class="text-muted mx-auto mb-0" style="max-width: 760px;">
+                        Built by students and developers at IUBAT to replace manual register books with a fast,
+                        barcode-ready digital entry-exit, e-library seat, and computer lab management platform.
+                        Every contribution focuses on reliable daily campus operations, clear analytics, and seamless student experience.
+                    </p>
+                </div>
+
+                <div class="row g-4 mt-2">
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="creator-card p-3 h-100 text-center d-flex flex-column">
+                            <img src="https://github.com/hijbullahx.png" alt="Md. Taher Bin Omar Hijbullah" class="avatar-img mx-auto mb-3" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                            <div class="avatar-circle mx-auto mb-3" style="display:none;">TH</div>
+                            <h3 class="h6 fw-bold mb-1">Md. Taher Bin Omar Hijbullah</h3>
+                            <p class="text-muted small mb-3">Project Lead &amp; Developer</p>
+                            <div class="mt-auto d-flex justify-content-center gap-2 flex-wrap">
+                                <a href="https://www.linkedin.com/in/hijbullah/" target="_blank" class="btn btn-outline-primary btn-sm" title="LinkedIn"><i class="fab fa-linkedin"></i></a>
+                                <a href="https://github.com/hijbullahx" target="_blank" class="btn btn-outline-dark btn-sm" title="GitHub"><i class="fab fa-github"></i></a>
+                                <a href="https://hijbullah.me" target="_blank" class="btn btn-outline-info btn-sm" title="Portfolio"><i class="fas fa-globe"></i></a>
+                                <a href="mailto:hijbullah119445@gmail.com" class="btn btn-outline-danger btn-sm" title="Email"><i class="fas fa-envelope"></i></a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="creator-card p-3 h-100 text-center d-flex flex-column">
+                            <img src="https://github.com/0xh7ml.png" alt="Md. Kamrul Islam Saikat" class="avatar-img mx-auto mb-3" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                            <div class="avatar-circle mx-auto mb-3" style="display:none;">KS</div>
+                            <h3 class="h6 fw-bold mb-1">Md. Kamrul Islam Saikat</h3>
+                            <p class="text-muted small mb-3">Lead Developer</p>
+                            <div class="mt-auto d-flex justify-content-center gap-2 flex-wrap">
+                                <a href="https://www.linkedin.com/in/0xh7ml/" target="_blank" class="btn btn-outline-primary btn-sm" title="LinkedIn"><i class="fab fa-linkedin"></i></a>
+                                <a href="https://github.com/0xh7ml" target="_blank" class="btn btn-outline-dark btn-sm" title="GitHub"><i class="fab fa-github"></i></a>
+                                <a href="https://itsaikat.com" target="_blank" class="btn btn-outline-info btn-sm" title="Portfolio"><i class="fas fa-globe"></i></a>
+                                <a href="mailto:mailtosaikat@protonmail.com" class="btn btn-outline-danger btn-sm" title="Email"><i class="fas fa-envelope"></i></a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="creator-card p-3 h-100 text-center d-flex flex-column">
+                            <img src="https://github.com/r-ony-s.png" alt="Md. Rony Mia" class="avatar-img mx-auto mb-3" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                            <div class="avatar-circle mx-auto mb-3" style="display:none;">RM</div>
+                            <h3 class="h6 fw-bold mb-1">Md. Rony Mia</h3>
+                            <p class="text-muted small mb-3">Developer</p>
+                            <div class="mt-auto d-flex justify-content-center gap-2 flex-wrap">
+                                <a href="https://www.linkedin.com/in/muhammad-rony-mia/" target="_blank" class="btn btn-outline-primary btn-sm" title="LinkedIn"><i class="fab fa-linkedin"></i></a>
+                                <a href="https://github.com/r-ony-s" target="_blank" class="btn btn-outline-dark btn-sm" title="GitHub"><i class="fab fa-github"></i></a>
+                                <a href="mailto:ronyarif700@gmail.com" class="btn btn-outline-danger btn-sm" title="Email"><i class="fas fa-envelope"></i></a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-sm-6 col-lg-3">
+                        <div class="creator-card p-3 h-100 text-center d-flex flex-column">
+                            <img src="https://github.com/inbox-hasibur.png" alt="Hasibur Rahman" class="avatar-img mx-auto mb-3" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                            <div class="avatar-circle mx-auto mb-3" style="display:none;">HR</div>
+                            <h3 class="h6 fw-bold mb-1">Hasibur Rahman</h3>
+                            <p class="text-muted small mb-3">Developer</p>
+                            <div class="mt-auto d-flex justify-content-center gap-2 flex-wrap">
+                                <a href="https://www.linkedin.com/in/hasibur-rahman/" target="_blank" class="btn btn-outline-primary btn-sm" title="LinkedIn"><i class="fab fa-linkedin"></i></a>
+                                <a href="https://github.com/inbox-hasibur" target="_blank" class="btn btn-outline-dark btn-sm" title="GitHub"><i class="fab fa-github"></i></a>
+                                <a href="https://hasibur.liveblog365.com/?i=1" target="_blank" class="btn btn-outline-info btn-sm" title="Portfolio"><i class="fas fa-globe"></i></a>
+                                <a href="mailto:inbox.hasibur.rahman@gmail.com" class="btn btn-outline-danger btn-sm" title="Email"><i class="fas fa-envelope"></i></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer text-center text-muted small">
+        &copy; {% now "Y" %} {{ APP_NAME|default:"PyLibrary" }} — IUBAT Library &amp; Computer Lab Management System.
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

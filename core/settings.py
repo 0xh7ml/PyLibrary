@@ -137,6 +137,6 @@ CSRF_ALLOWED_ORIGINS = [
     'https://*.itsaikat.com',
 ]
 
-LOGIN_URL = '/admin/login/'
-LOGIN_REDIRECT_URL = '/admin/'
-LOGOUT_REDIRECT_URL = '/admin/login/'
+LOGIN_URL = '/auth/login/'
+LOGIN_REDIRECT_URL = '/library/admin/'
+LOGOUT_REDIRECT_URL = '/auth/login/'

@@ -19,7 +19,7 @@ class PortalAccessFormMixin(forms.Form):
     is_library_admin = forms.BooleanField(
         required=False,
         label='Library Admin',
-        help_text='Allow access to the Library Admin portal (/admin/). Superusers always have access.',
+        help_text='Allow access to the Library Admin portal (/library/admin/). Superusers always have access.',
     )
 
 

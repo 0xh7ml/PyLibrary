@@ -35,8 +35,9 @@
           <a href="{% url 'lab:dashboard' %}" class="btn btn-info text-white">Go to Lab Admin</a>
         {% endif %}
         {% if request.user.is_staff %}
-          <a href="/sa/" class="btn btn-secondary">Go to Super Admin (/sa/)</a>
+          <a href="/admin/" class="btn btn-secondary">Go to Super Admin (/admin/)</a>
         {% endif %}
+        <a href="{% url 'landing' %}" class="btn btn-outline-secondary">Home</a>
         <form method="post" action="{% url 'logout' %}" class="d-inline">
           {% csrf_token %}
           <button type="submit" class="btn btn-outline-danger">Sign out</button>
