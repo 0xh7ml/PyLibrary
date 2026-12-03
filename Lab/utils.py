@@ -130,3 +130,23 @@ def get_user_by_id(user_id):
         return faculty, 'faculty'
 
     return None, None
+
+
+def get_active_lab_session(user, user_type):
+    """Return the active LabSession for a Student/Faculty user, if any."""
+    from django.contrib.contenttypes.models import ContentType
+
+    content_type = ContentType.objects.get_for_model(user.__class__)
+    active = LabSession.objects.select_related('seat').filter(
+        content_type=content_type,
+        object_id=user.id,
+        status='Active',
+        end_time__isnull=True,
+    ).first()
+    if not active and user_type == 'student':
+        active = LabSession.objects.select_related('seat').filter(
+            student=user,
+            status='Active',
+            end_time__isnull=True,
+        ).first()
+    return active

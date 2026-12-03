@@ -627,6 +627,9 @@ function initializeEntryMonitor() {
 
             if (error.response && error.response.status === 404 && isValidEightDigitId(studentId)) {
                 openRegistrationModal(studentId);
+            } else if (error.response && error.response.data && error.response.data.already_in_lab) {
+                showMessage(`🚫 ${errorMessage}`, 'warning');
+                studentIdInput.select();
             } else {
                 showMessage(errorMessage, 'error');
                 studentIdInput.select();

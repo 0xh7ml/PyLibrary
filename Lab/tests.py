@@ -325,3 +325,110 @@ class LabAdminValidationAndSearchTests(TestCase):
             if q['sql'].lstrip().upper().startswith(('INSERT', 'UPDATE', 'DELETE'))
         ]
         self.assertEqual(write_queries, [])
+
+
+class LabAndLibraryMutualExclusionTests(TestCase):
+    def setUp(self):
+        self.client = Client(HTTP_HOST='localhost')
+        self.dept = Department.objects.create(name='CSE')
+        self.student = Student.objects.create(
+            name='Mutual Student',
+            id_no='22303900',
+            email='mutual@iubat.edu',
+            department=self.dept,
+        )
+        self.faculty = Faculty.objects.create(
+            name='Mutual Faculty',
+            id_no='FAC-900',
+            email='fac900@iubat.edu',
+            department=self.dept,
+        )
+        self.row = LabRow.objects.create(row_number=1, name='Row 1')
+        self.lab_seat = LabSeat.objects.create(row=self.row, col_index=1, pc_no='Lab-PC-50', status='Available')
+
+    def test_student_cannot_be_logged_in_both_library_and_lab_simultaneously(self):
+        # 1. Enter Library
+        lib_enter = self.client.post(
+            reverse('entry_exit_handler'),
+            data=json.dumps({'student_id': '22303900', 'service_type': 'library'}),
+            content_type='application/json',
+        )
+        self.assertEqual(lib_enter.status_code, 200)
+        self.assertEqual(lib_enter.json()['action'], 'Entered')
+
+        # 2. Cannot enter Lab while active in Library (both prompt and direct checkin)
+        lab_prompt_blocked = self.client.post(
+            reverse('lab:api_session'),
+            data=json.dumps({'student_id': '22303900'}),
+            content_type='application/json',
+        )
+        self.assertEqual(lab_prompt_blocked.status_code, 400)
+        self.assertTrue(lab_prompt_blocked.json()['already_in_library'])
+
+        lab_checkin_blocked = self.client.post(
+            reverse('lab:api_session'),
+            data=json.dumps({'student_id': '22303900', 'seat_id': self.lab_seat.id}),
+            content_type='application/json',
+        )
+        self.assertEqual(lab_checkin_blocked.status_code, 400)
+        self.assertTrue(lab_checkin_blocked.json()['already_in_library'])
+        self.lab_seat.refresh_from_db()
+        self.assertEqual(self.lab_seat.status, 'Available')
+        self.assertEqual(LabSession.objects.filter(status='Active').count(), 0)
+
+        # 3. Exit Library -> now can enter Lab
+        lib_exit = self.client.post(
+            reverse('entry_exit_handler'),
+            data=json.dumps({'student_id': '22303900', 'service_type': 'library'}),
+            content_type='application/json',
+        )
+        self.assertEqual(lib_exit.status_code, 200)
+        self.assertEqual(lib_exit.json()['action'], 'Exited')
+
+        lab_checkin_ok = self.client.post(
+            reverse('lab:api_session'),
+            data=json.dumps({'student_id': '22303900', 'seat_id': self.lab_seat.id}),
+            content_type='application/json',
+        )
+        self.assertEqual(lab_checkin_ok.status_code, 200)
+        self.assertEqual(lab_checkin_ok.json()['action'], 'checkin')
+
+        # 4. Cannot enter Library while active in Lab
+        lib_reenter_blocked = self.client.post(
+            reverse('entry_exit_handler'),
+            data=json.dumps({'student_id': '22303900', 'service_type': 'library'}),
+            content_type='application/json',
+        )
+        self.assertEqual(lib_reenter_blocked.status_code, 400)
+        self.assertTrue(lib_reenter_blocked.json()['already_in_lab'])
+
+        # 5. Checkout from Lab -> now can enter Library
+        lab_checkout = self.client.post(
+            reverse('lab:api_session'),
+            data=json.dumps({'student_id': '22303900'}),
+            content_type='application/json',
+        )
+        self.assertEqual(lab_checkout.status_code, 200)
+        self.assertEqual(lab_checkout.json()['action'], 'checkout')
+
+        lib_reenter_ok = self.client.post(
+            reverse('entry_exit_handler'),
+            data=json.dumps({'student_id': '22303900', 'service_type': 'library'}),
+            content_type='application/json',
+        )
+        self.assertEqual(lib_reenter_ok.status_code, 200)
+        self.assertEqual(lib_reenter_ok.json()['action'], 'Entered')
+
+    def test_faculty_also_blocked_from_concurrent_lab_and_library_login(self):
+        self.client.post(
+            reverse('lab:api_session'),
+            data=json.dumps({'student_id': 'FAC-900', 'seat_id': self.lab_seat.id}),
+            content_type='application/json',
+        )
+        lib_blocked = self.client.post(
+            reverse('entry_exit_handler'),
+            data=json.dumps({'student_id': 'FAC-900', 'service_type': 'library'}),
+            content_type='application/json',
+        )
+        self.assertEqual(lib_blocked.status_code, 400)
+        self.assertTrue(lib_blocked.json()['already_in_lab'])

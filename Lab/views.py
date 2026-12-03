@@ -27,6 +27,7 @@ from .utils import (
     get_user_by_id,
 )
 from .forms import LabSeatForm, LabTicketAdminForm
+from User.views import enforce_midnight_session_policy, has_active_library_presence
 
 logger = logging.getLogger(__name__)
 
@@ -250,6 +251,14 @@ def api_lab_session(request):
             # ----------------------------------------------------
             # 2. No Active Session -> CHECKIN
             # ----------------------------------------------------
+            enforce_midnight_session_policy()
+            if has_active_library_presence(user, user_type):
+                return JsonResponse({
+                    'status': 'error',
+                    'already_in_library': True,
+                    'message': 'You are currently checked in to the Library. Please exit the Library before entering the Computer Lab.',
+                }, status=400)
+
             if seat_id:
                 seat = LabSeat.objects.select_for_update().filter(id=seat_id, status='Available', is_space=False).first()
                 if not seat:

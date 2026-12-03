@@ -1384,6 +1384,12 @@
                             title: 'Account Blocked',
                             text: data.message,
                         });
+                    } else if (data.already_in_library) {
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Already Checked In (Library)',
+                            text: data.message,
+                        });
                     } else {
                         Swal.fire({
                             icon: 'error',

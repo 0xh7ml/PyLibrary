@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from zoneinfo import ZoneInfo
 from Library.models import Student, Faculty, LibraryEntry, ELibrarySession, ElibrarySeat, Department
 from Library.utils.pc_utils import canonical_elibrary_seats, cleanup_duplicate_elibrary_seats
+from Lab.utils import enforce_midnight_lab_session_policy, get_active_lab_session
 from Tickets.models import Ticket
 from Tickets.utils import send_ticket_created_email, send_ticket_confirmation_email
 import json
@@ -143,6 +144,42 @@ def get_user_by_id(user_id):
         return faculty, 'faculty'
 
     return None, None
+
+def has_active_library_presence(user, user_type):
+    """Return True if user currently has an active Main Library entry or E-Library session."""
+    content_type = ContentType.objects.get_for_model(user.__class__)
+
+    in_main_library = LibraryEntry.objects.filter(
+        content_type=content_type,
+        object_id=user.id,
+        status='Entered',
+        exit_time__isnull=True,
+    ).exists()
+    if not in_main_library and user_type == 'student':
+        in_main_library = LibraryEntry.objects.filter(
+            student=user,
+            status='Entered',
+            exit_time__isnull=True,
+        ).exists()
+
+    if in_main_library:
+        return True
+
+    in_elibrary = ELibrarySession.objects.filter(
+        content_type=content_type,
+        object_id=user.id,
+        status='Active',
+        end_time__isnull=True,
+    ).exists()
+    if not in_elibrary and user_type == 'student':
+        in_elibrary = ELibrarySession.objects.filter(
+            student=user,
+            status='Active',
+            end_time__isnull=True,
+        ).exists()
+
+    return in_elibrary
+
 
 def create_library_entry(user, user_type):
     """Create a LibraryEntry for either Student or Faculty"""
@@ -292,6 +329,17 @@ def main_library_handler(request):
                     message = f'{user_type.title()} {user.name} has exited the library'
                     logger.info(f"{user_type.title()} {student_id} ({user.name}) exited library")
                 else:
+                    # User is entering - ensure they are not currently active in Computer Lab
+                    enforce_midnight_lab_session_policy()
+                    active_lab = get_active_lab_session(user, user_type)
+                    if active_lab:
+                        pc_label = active_lab.seat.pc_no if active_lab.seat else 'a workstation'
+                        return JsonResponse({
+                            'status': 'error',
+                            'already_in_lab': True,
+                            'message': f'You are currently checked in to the Computer Lab ({pc_label}). Please check out from the Lab before entering the Library.',
+                        }, status=400)
+
                     # User is entering - create new entry record
                     create_library_entry(user, user_type)
                     action = 'Entered'
@@ -491,7 +539,18 @@ def service_monitor_handler(request):
                         'seat_number': today_session.seat.pc_no if today_session.seat else None
                     })
                 else:
-                    # User is starting e-library service - check for available seats
+                    # User is starting e-library service - ensure not active in Computer Lab
+                    enforce_midnight_lab_session_policy()
+                    active_lab = get_active_lab_session(user, user_type)
+                    if active_lab:
+                        pc_label = active_lab.seat.pc_no if active_lab.seat else 'a workstation'
+                        return JsonResponse({
+                            'status': 'error',
+                            'already_in_lab': True,
+                            'message': f'You are currently checked in to the Computer Lab ({pc_label}). Please check out from the Lab before using the E-Library.',
+                        }, status=400)
+
+                    # Check for available seats
                     cleanup_duplicate_elibrary_seats()
                     available_seats = canonical_elibrary_seats().filter(status='Available')
                     if not available_seats.exists():
@@ -578,6 +637,16 @@ def seat_selection_handler(request):
                 ).exists()
             if existing_active:
                 return JsonResponse({'message': 'You already have an active e-library session.'}, status=400)
+
+            enforce_midnight_lab_session_policy()
+            active_lab = get_active_lab_session(user, user_type)
+            if active_lab:
+                pc_label = active_lab.seat.pc_no if active_lab.seat else 'a workstation'
+                return JsonResponse({
+                    'status': 'error',
+                    'already_in_lab': True,
+                    'message': f'You are currently checked in to the Computer Lab ({pc_label}). Please check out from the Lab before using the E-Library.',
+                }, status=400)
 
             seat = ElibrarySeat.objects.select_for_update().filter(id=seat_id, status='Available').first()
             if not seat:
